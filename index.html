@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数学学习路径</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+/* VOICE: calm, like a well-made textbook's table of contents; nothing shouts.
+   IDEA: a prerequisite map drawn on clean paper, marked with a highlighter.
+   PICTURE: the map itself fills the screen; prerequisites light up in highlighter yellow.
+   COLOUR and TYPE: white paper, black ink, highlighter #ffd43b, five small stage dots; Noto Sans SC.
+   LAYOUT: thin top bar, map fills the rest, topic page slides in from the right (bottom sheet on phones). */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141518);--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#6b7079,#9aa0aa);
+--line:light-dark(#d9dbe0,#34373e);--edge:light-dark(#c3c6cd,#454952);--node:light-dark(#ffffff,#1d1f24);
+--grp:light-dark(#f6f7f9,#191b1f);--hl:#ffd43b;--hlink:light-dark(#d9a400,#ffd43b);--hover:light-dark(#f1f2f4,#25282e);
+--danger:light-dark(#c62f3c,#ff7b86);--panel:light-dark(#ffffff,#1a1c20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.bar{position:fixed;inset:0 0 auto 0;height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+.bar h1{font-size:17px;font-weight:700;margin:0 8px 0 0;white-space:nowrap}
+.bar h1 small{font-size:13px;font-weight:500;color:var(--mute,#777);margin-left:8px}
+.btn.ic{width:36px;padding:0;font-size:18px;line-height:1}
+.menu .lab{font-size:12px;color:var(--mute,#777);padding:6px 12px 2px}
+.menu button.cur{font-weight:600}
+.modal input{width:100%;height:38px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:15px;margin:0 0 16px;background:var(--bg);color:inherit}
+.srch{position:relative;flex:1;max-width:340px}
+.srch input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px}
+.res{position:absolute;top:40px;left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0002;max-height:50vh;overflow:auto;display:none}
+.res button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;min-height:40px}
+.res button:hover,.res button.on{background:var(--hover)}
+.res small{color:var(--mute);margin-left:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.seg button{border:0;background:none;height:34px;padding:0 10px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{height:36px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;white-space:nowrap;flex:none}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{height:30px;padding:0 10px;font-size:13px}
+.btn.danger{color:var(--danger)}
+:focus-visible{outline:2px solid var(--hlink);outline-offset:2px}
+.sp{flex:1}
+#stage{position:fixed;inset:56px 0 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage.drag{cursor:grabbing}
+#svg{width:100%;height:100%;display:block}
+.n rect{fill:var(--node);stroke:var(--line);stroke-width:1}
+.n .t1{font-size:14px;font-weight:500;fill:var(--ink)}
+.n .ck{cursor:pointer}.n .ck circle{fill:var(--bg);stroke:#b7bcc4;stroke-width:1.3}.n .ck path{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.n .ck:hover circle{stroke:var(--ink)}.n.done>.ck circle,.row.done .ck circle{fill:#2f9e6b;stroke:#2f9e6b}.n.done>.ck path,.row.done .ck path{opacity:1}
+.row{cursor:pointer}.row>rect{fill:transparent;stroke:none}.row:hover>rect{fill:#00000009}.row .rl{font-size:13px;fill:var(--ink)}.row.done .rl{opacity:.45;text-decoration:line-through}
+.row .rt rect{fill:transparent}.row .rt:hover rect{fill:#0000000f}.row .rt path{fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.row.pre>rect{fill:var(--hl)}.row.post>rect{fill:#d6e8ff}.row.sel>rect{fill:var(--ink)}.row.sel .rl{fill:var(--bg)}.row.sel .rt path{stroke:var(--bg)}.row .ck circle{stroke-width:1.2}
+.row .tg rect{fill:transparent;stroke:none}
+.n.done>text,.n.done>.ic{opacity:.45}.n.done>text{text-decoration:line-through}.n.done:not(.g)>rect{opacity:.6}
+.donebtn{margin:8px 0 4px}.donebtn[aria-pressed=true]{background:#2f9e6b;border-color:#2f9e6b;color:#fff}
+.n .t2{font-size:11.5px;fill:var(--mute)}
+.n .tg rect{fill:transparent;stroke:none}
+.n .tg text{font-size:16px;font-weight:700;fill:var(--mute);text-anchor:middle}
+.n .tg:hover rect{fill:var(--hover)}
+.n .ic text{font-size:11.5px;font-weight:700;fill:#fff;text-anchor:middle}
+.n.post>rect{fill:#d6e8ff;stroke:#5b9be0}
+.n.post .t1,.n.post .t2{fill:#0e2a4d}
+.n.g.post>rect{fill:color-mix(in srgb,#5b9be0 14%,var(--grp));stroke:#5b9be0}
+.n.g.post .t1,.n.g.post .t2{fill:var(--ink)}
+.menu{position:fixed;z-index:9;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0003;padding:4px;min-width:180px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:0 12px;min-height:40px;font-size:14px}
+.menu button:hover,.menu button:focus-visible{background:var(--hover)}
+.menu .danger{color:var(--danger)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.legend .k{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.n{cursor:pointer}
+.n:hover>rect{stroke:var(--ink)}
+.n.g>rect{fill:var(--grp)}
+.n .dot{stroke:none}
+.n.has .doc{fill:var(--mute)}
+.n.pre>rect{fill:var(--hl);stroke:#c99a00}
+.n.pre .t1,.n.pre .t2{fill:#2a2200}
+.n.g.pre>rect{fill:color-mix(in srgb,var(--hl) 22%,var(--grp));stroke:#c99a00}
+.n.g.pre .t1,.n.g.pre .t2{fill:var(--ink)}
+.n.sel>rect{fill:var(--ink);stroke:var(--ink)}
+.n.sel .t1,.n.sel .t2{fill:var(--bg)}
+.n.g.sel>rect{fill:var(--grp);stroke:var(--ink);stroke-width:2}
+.n.g.sel .t1{fill:var(--ink)}.n.g.sel .t2{fill:var(--mute)}
+.dimmed .n:not(.pre):not(.post):not(.sel):not(.anc)>rect{opacity:.35}
+.dimmed .n:not(.pre):not(.post):not(.sel):not(.anc)>text,.dimmed .n:not(.pre):not(.post):not(.sel):not(.anc)>.ic{opacity:.35}
+.e{fill:none;stroke:var(--edge);stroke-width:1.2;stroke-linejoin:round}
+.dimmed .e{opacity:.25}
+.dimmed .e.hl{opacity:1;stroke:var(--hlink);stroke-width:2}
+.dimmed .e.hl2{opacity:1;stroke:#5b9be0;stroke-width:2}
+.eh{fill:none;stroke:transparent;stroke-width:12;cursor:pointer;pointer-events:stroke}
+.eh:hover{stroke:color-mix(in srgb,var(--danger) 25%,transparent)}
+.n .cn{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;opacity:0;cursor:crosshair}
+.n:hover>.cn,.n .cn:hover{opacity:1}
+.n.drop>rect,.row.drop>rect{stroke:var(--hlink);stroke-width:3}
+.row.dropafter>rect{stroke:var(--hlink);stroke-width:2;stroke-dasharray:4 3}
+.n.nodrop>rect,.row.nodrop>rect{stroke:#c44;stroke-width:2}
+#dhint{position:fixed;z-index:60;pointer-events:none;background:var(--hlink);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px;white-space:nowrap;transform:translate(14px,14px)}
+#dhint.no{background:#c44}
+.ghost rect{fill:var(--bg,#fff);stroke:var(--hlink);stroke-width:1.5;opacity:.95}.ghost text{font-size:13px;fill:currentColor}
+#tmp{pointer-events:none}
+.tagp rect{fill:light-dark(#e6edfb,#26324a)}.tagp.bk rect{fill:light-dark(#fbefd2,#4a3c1f)}.tagp text{font-size:10.5px;text-anchor:middle;fill:var(--mute)}
+.ptag{display:inline-block;font-size:12px;font-weight:500;padding:1px 8px;border-radius:9px;margin-right:8px;vertical-align:4px;background:light-dark(#e6edfb,#26324a);color:var(--mute)}
+.n.msel>rect,.row.msel>rect{stroke:#3b82f6;stroke-width:2.5;fill:color-mix(in srgb,#3b82f6 12%,var(--bg))}
+.band{fill:color-mix(in srgb,#3b82f6 10%,transparent);stroke:#3b82f6;stroke-width:1;stroke-dasharray:4 3}
+.new{animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.new{animation:none}}
+.zoom{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.zoom button{width:44px;height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;font-size:18px}
+.zoom #zpct{font-size:12px;height:30px;font-variant-numeric:tabular-nums}
+.legend{position:fixed;left:14px;bottom:14px;display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--bg) 88%,transparent);padding:6px 10px;border-radius:8px;z-index:3}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.msg{position:fixed;inset:56px 0 0 0;display:grid;place-items:center;color:var(--mute);pointer-events:none;text-align:center;padding:20px}
+.msg .btn{pointer-events:auto;margin-top:10px}
+#panel{position:fixed;top:56px;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:4;overflow-y:auto;transform:translateX(100%);transition:transform .25s ease;box-shadow:-12px 0 32px #0000000f}
+#panel.open{transform:none}
+@media (prefers-reduced-motion:reduce){#panel{transition:none}}
+.pin{padding:18px 22px 60px}
+.crumb{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding-right:44px}
+.crumb button{border:0;background:none;padding:2px 0;color:var(--mute)}
+.crumb button:hover{color:var(--ink);text-decoration:underline}
+.x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;background:none;font-size:22px;border-radius:8px;color:var(--mute)}
+.x:hover{background:var(--hover);color:var(--ink)}
+.pin h2{font-size:28px;line-height:1.15;margin:6px 0 2px;text-wrap:balance}
+.pin .en{color:var(--mute);margin:0}
+.pin h3{font-size:13px;font-weight:700;color:var(--mute);margin:26px 0 8px;display:flex;align-items:center;gap:8px}
+.pin h3 .sp{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:none;min-height:32px;padding:0 12px;font-size:14px}
+.chip:hover{background:var(--hover)}
+.chip.pre{background:var(--hl);border-color:#c99a00;color:#2a2200}
+.chip .rm{border:0;background:none;margin:0 -6px 0 6px;color:inherit;opacity:.6;width:24px;height:24px;padding:0}
+.chip .rm:hover{opacity:1}
+.none{color:var(--mute);font-size:14px}
+details.path summary{cursor:pointer;font-size:14px;min-height:32px;display:flex;align-items:center}
+details.path ol{margin:6px 0 0;padding-left:28px;font-size:14px}
+details.path li button{border:0;background:none;padding:3px 0;text-align:left}
+details.path li button:hover{text-decoration:underline}
+.vlinks .vl{display:flex;align-items:center;gap:8px;margin:4px 0}.vlinks a{color:#1a5fd0;text-decoration:none;font-weight:600}.vlinks a:hover{text-decoration:underline}
+.vid video{width:100%;border-radius:10px;background:#000;display:block}
+.slot{border:1px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);font-size:14px}
+.doc{font-size:16px;line-height:1.75}
+.doc h1,.doc h2,.doc h3{line-height:1.3;margin:1.2em 0 .4em}
+.doc h1{font-size:22px}.doc h2{font-size:19px}.doc h3{font-size:17px}
+.doc p{margin:.6em 0}
+.doc blockquote{margin:.8em 0;padding:.6em 14px;border-left:3px solid var(--hlink);background:var(--grp);border-radius:0 8px 8px 0}
+.doc code{background:var(--grp);padding:1px 5px;border-radius:4px;font-size:.9em}
+.doc pre{background:var(--grp);padding:10px 12px;border-radius:8px;overflow-x:auto}
+.doc .mjd{display:block;overflow-x:auto;overflow-y:hidden;margin:.6em 0;text-align:center}
+textarea.ed{width:100%;min-height:320px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font:15px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace;resize:vertical}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.files{list-style:none;margin:0;padding:0}
+.files li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.files li:last-child{border:0}
+.files .nm{flex:1;overflow-wrap:anywhere;font-size:14px}
+.files .sz{color:var(--mute);font-size:13px;white-space:nowrap}
+.ftype{font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--mute)}
+.form{display:grid;gap:8px;margin-top:10px}
+.form label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.form input,.form select,.addpre input{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px}
+.addpre{display:flex;gap:6px;margin-top:8px}
+.addpre input{flex:1}
+.status{font-size:12px;color:var(--mute);font-weight:400}
+.err{color:var(--danger);font-size:13px;margin:6px 0 0}
+.dz{margin-top:30px;padding-top:16px;border-top:1px solid var(--line)}
+.modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:10;padding:20px}
+.modal>div{background:var(--panel);border-radius:12px;padding:22px;max-width:400px;width:100%}
+.modal p{margin:0 0 16px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:14px;z-index:11;max-width:90vw}
+.hideS{}
+@media (max-width:820px){.hideM{display:none}}
+@media (max-width:600px){
+ .bar{gap:6px;padding:0 8px}.bar h1{display:none}.srch{max-width:none}
+ .seg button{padding:0 8px;font-size:13px}
+ #panel{top:auto;height:78vh;width:100%;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;transform:translateY(100%)}
+ .legend{display:none}.pin{padding:16px 16px 60px}.pin h2{font-size:24px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button class="btn ic" id="more" title="路径" aria-label="更多：路径">⋯</button>
+  <h1>数学学习路径<small id="pname"></small></h1>
+  <div class="srch"><input id="q" type="search" placeholder="搜索知识点，如 链式法则 / chain rule" autocomplete="off" aria-label="搜索知识点"><div class="res" id="res" role="listbox"></div></div>
+  <div class="seg" role="group" aria-label="语言">
+    <button data-lang="zh">中文</button><button data-lang="en">EN</button><button data-lang="both">双语</button>
+  </div>
+  <span class="sp hideM"></span>
+  <button class="btn hideM" id="expAll">全部展开</button>
+  <button class="btn hideM" id="colAll">全部收起</button>
+  <button class="btn hideM" id="autoLay" hidden title="清除所有手动拖动的位置">自动排版</button>
+  <button class="btn" id="saveP" hidden title="保存当前的导图为一条路径">保存</button>
+  <button class="btn pri" id="addTop" hidden title="也可以在空白处点右键新建">新建单元</button>
+</header>
+<script src="static-api.js"></script>
+<main id="stage" aria-label="知识地图"><svg id="svg"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="context-stroke"/></marker></defs><g id="vp"><g id="grps"></g><g id="edges"></g><g id="nodes"></g><g id="tmp"></g></g></svg></main>
+<div class="msg" id="msg">正在载入知识地图…</div>
+<div class="legend" id="legend"></div>
+<div class="toast" id="busy" hidden style="bottom:auto;top:66px">正在排版…</div>
+<div class="zoom"><button id="zin" aria-label="放大" title="放大（+ 键，或 Ctrl/⌘ + 滚轮）">+</button><button id="zpct" aria-label="缩放比例，点一下回到 100%" title="点一下回到 100%">100%</button><button id="zout" aria-label="缩小" title="缩小（− 键）">−</button><button id="zfit" aria-label="适应窗口" title="适应窗口">⤢</button></div>
+<aside id="panel" aria-label="知识点"><button class="x" id="close" aria-label="关闭">×</button><div class="pin" id="pin"></div></aside>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STAGES=[[1,'小学','Elementary','#e8931e'],[2,'初中','Middle school','#3b8fd6'],[3,'高中','High school','#8a63d2'],[4,'大学','University','#e0556a'],[5,'进阶','Advanced','#5b6472']];
+const stageOf=s=>STAGES.find(x=>x[0]===s);
+const ICONS={count:'12',addsub:'+',muldiv:'×',numth:'∣',frac:'½',dec:'%',geo1:'△',ratio:'∶',integers:'±',logic:'∩',expo:'√',expr:'x',lineq:'=',coord:'xy',sys:'{',poly:'x³',geo2:'∠',quad:'x²',func:'f',expfn:'eˣ',trig:'θ',vec:'→',seq:'aₙ',conic:'○',cplx:'i',comb:'C',stat:'x̄',prob:'P',calc:'∫',proof:'∴',linalg:'A',mvcalc:'∇',ode:'y′',probth:'Ω',mstat:'x̂',numan:'≈',optim:'↓',graph:'G',realan:'ε',absalg:'∘',ntheory:'≡',cplxan:'z',pde:'∂',topo:'τ',measure:'μ',stoch:'Xₜ',funcan:'H',diffgeo:'κ',algtopo:'π₁',repth:'ρ',liegrp:'SO',alggeo:'V'};
+const icon=id=>{const n=N(id);return(n.ic||ICONS[id]||[...(n.zh||n.en||'?')][0]).slice(0,3)};
+let LS={};try{LS=window.localStorage||{}}catch(e){}
+const lsGet=(k,d)=>{try{const v=LS.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const lsSet=(k,v)=>{try{LS.setItem(k,JSON.stringify(v))}catch(e){}};
+const S={done:new Set(lsGet('mm-done',[])),tree:null,pages:{},kids:{},exp:new Set(lsGet('mm-exp',[])),sel:null,lang:lsGet('mm-lang','both'),edit:false,db:null,assets:null,dl:null,
+  editText:null,pos:{},view:{x:40,y:40,k:1},laid:false,treePending:0,pagePending:{},renaming:false};
+
+/* ---------- tree helpers ---------- */
+function rebuild(){S.ver=(S.ver||0)+1;const k={};for(const[id,n]of Object.entries(S.tree.nodes)){(k[n.p||'']??=[]).push(id)}
+  for(const p in k)k[p].sort((a,b)=>{const A=S.tree.nodes[a],B=S.tree.nodes[b];return(A.s||0)-(B.s||0)||(A.o||0)-(B.o||0)});S.kids=k;
+  S.pre={};S.post={};for(const[a,b]of S.tree.edges){if(!S.tree.nodes[a]||!S.tree.nodes[b])continue;(S.pre[b]??=[]).push(a);(S.post[a]??=[]).push(b)}}
+const N=id=>S.tree.nodes[id];
+const kids=id=>S.kids[id]||[];
+function ancs(id){const r=[];let p=N(id)?.p;while(p&&N(p)){r.push(p);p=N(p).p}return r}
+const isAnc=(a,b)=>ancs(b).includes(a);
+function top(id){const a=ancs(id);return a.length?a[a.length-1]:id}
+function rep(id){const a=ancs(id);return a.length?a[a.length-1]:id}/* the map shows only the top units; sub-topics are listed inside them */
+function name(id,mode=S.lang){const n=N(id);if(!n)return'';return mode==='en'?(n.en||n.zh):mode==='zh'?(n.zh||n.en):n.zh}
+function closure(id){const seen=new Set(),ds=descendants(id),st=[id,...ancs(id),...ds];while(st.length){const y=st.pop();for(const a of S.pre[y]||[]){if(!seen.has(a)){seen.add(a);st.push(a,...ancs(a))}}}seen.delete(id);for(const d of ds)seen.delete(d);return seen}
+function topo(set){const ids=[...set],inS=new Set(ids),deg={},out={};
+  const within=x=>[x,...ancs(x)];
+  for(const x of ids){deg[x]=0}
+  for(const x of ids)for(const y of within(x))for(const a of S.pre[y]||[])if(inS.has(a)&&a!==x){deg[x]++;(out[a]??=[]).push(x)}
+  const order=[],q=ids.filter(x=>!deg[x]).sort(byStage);
+  while(q.length){const x=q.shift();order.push(x);for(const y of out[x]||[]){if(--deg[y]===0){q.push(y)}}}
+  for(const x of ids)if(!order.includes(x))order.push(x);return order}
+const byStage=(a,b)=>(N(top(a)).s||0)-(N(top(b)).s||0);
+function descendants(id){const r=[];const st=[...kids(id)];while(st.length){const x=st.pop();r.push(x);st.push(...kids(x))}return r}
+
+/* ---------- measuring & layout ---------- */
+const cv=document.createElement('canvas').getContext('2d');
+const FF='"Noto Sans SC",system-ui,sans-serif';
+function tw(t,f){cv.font=f;return cv.measureText(t).width}
+function labels(id){const n=N(id);if(S.lang==='both')return[n.zh||n.en,n.en&&n.en!==n.zh?n.en:''];return[name(id),'']}
+/* every unit has the same size; long names wrap (one language) or are cut with … (bilingual) */
+const BW=208,BH1=50,BH2=52;
+function box(id){return{w:BW,h:S.lang==='both'?BH2:BH1}}
+function wrap(t,f,max,lines){const out=[];let rest=t;
+  while(rest&&out.length<lines){if(tw(rest,f)<=max){out.push(rest);rest='';break}
+    let lo=1,hi=rest.length;while(lo<hi){const m=(lo+hi+1)>>1;tw(rest.slice(0,m),f)<=max?lo=m:hi=m-1}
+    let cut=lo;if(out.length<lines-1){const sp=rest.lastIndexOf(' ',lo);if(sp>lo*0.5&&/[A-Za-z]/.test(rest[lo]||'')&&/[A-Za-z]/.test(rest[lo-1]))cut=sp+1}
+    if(out.length===lines-1){let c=lo;while(c>1&&tw(rest.slice(0,c).trimEnd()+'…',f)>max)c--;out.push(rest.slice(0,c).trimEnd()+'…');rest='';break}
+    out.push(rest.slice(0,cut).trimEnd());rest=rest.slice(cut).trimStart()}
+  return out}
+let elk=null;
+async function layout(anchor){
+  if(!S.tree||!elk)return;
+  const vis=new Set();
+  const mk=id=>{vis.add(id);const b=box(id);const o={id,width:b.w,height:b.h,layoutOptions:{'elk.alignment':'LEFT'}};
+    if(false){o.children=kids(id).map(mk);delete o.width;delete o.height;o.layoutOptions={'elk.alignment':'LEFT','elk.padding':`[top=${b.h+8},left=12,bottom=12,right=12]`,'elk.nodeSize.minimum':`(${b.w+24},${b.h+20})`,'elk.nodeSize.constraints':'MINIMUM_SIZE','elk.layered.spacing.nodeNodeBetweenLayers':'64'}}
+    return o};
+  const children=kids('').map(mk);computeEdges();
+  const edges=S.vedges.map((e,i)=>({id:'e'+i,sources:[e.a],targets:[e.b]}));
+  const part=partitions();for(const c of children)c.layoutOptions['elk.partitioning.partition']=String(part[c.id]);
+  const g={id:'root',layoutOptions:{'elk.algorithm':'layered','elk.direction':'RIGHT','elk.partitioning.activate':'true','elk.hierarchyHandling':'INCLUDE_CHILDREN','elk.edgeRouting':'POLYLINE','elk.spacing.nodeNode':'26','elk.layered.spacing.nodeNodeBetweenLayers':'80','elk.layered.considerModelOrder.strategy':'NODES_AND_EDGES','elk.layered.nodePlacement.strategy':'BRANDES_KOEPF','elk.layered.thoroughness':'3','elk.separateConnectedComponents':'false'},children,edges};
+  const key=S.ver+'|'+S.lang+'|'+S.edit+'|'+[...vis].sort().join(',');const seq=S.laySeq=(S.laySeq||0)+1;
+  let res=S.layCache?.get(key);
+  if(!res){const busy=setTimeout(()=>$('#busy').hidden=false,150);try{res=await elk.layout(g)}catch(e){console.error(e);toast('排版出错了');return}finally{clearTimeout(busy);$('#busy').hidden=true}
+    S.layCache??=new Map();S.layCache.set(key,res);if(S.layCache.size>30)S.layCache.delete(S.layCache.keys().next().value)}
+  if(seq!==S.laySeq)return;S.vis=vis;
+  const old=anchor&&S.pos[anchor];const rel={};
+  const walk=n=>{for(const c of n.children||[]){rel[c.id]={x:c.x,y:c.y,w:c.width,h:c.height,g:!!(c.children&&c.children.length)};walk(c)}};walk(res);
+  S.rel=rel;const prev=S.pos;place();
+  if(old&&S.pos[anchor]){S.view.x+=(old.x-S.pos[anchor].x)*S.view.k;S.view.y+=(old.y-S.pos[anchor].y)*S.view.k}
+  draw(prev);if(!S.laid){S.laid=true;fitStart()}else applyView();
+}
+/* Ethan: 数与运算 is the base of everything, so its arrows are not drawn (in every path). the prerequisite data stays, so topic pages and highlight chains still show it */
+const NOARROW=new Set(['numops']);
+function computeEdges(){const es=new Map();
+  for(const[a,b]of S.tree.edges){if(!N(a)||!N(b))continue;const va=rep(a),vb=rep(b);if(NOARROW.has(top(va))||NOARROW.has(top(vb)))continue;if(va===vb||isAnc(va,vb)||isAnc(vb,va))continue;const k=va+'>'+vb;if(!es.has(k))es.set(k,{a:va,b:vb,raw:[]});es.get(k).raw.push([a,b])}
+  const all=[...es.values()],redK=new Set(reduce(all.map(e=>[e.a,e.b])).map(([x,y])=>x+'>'+y));/* only the essential arrows between the units now on screen: an arrow reachable through other visible arrows is left out */
+  S.vedges=all.filter(e=>redK.has(e.a+'>'+e.b));S.vedgesAll=all.length}
+const hdrH=id=>box(id).h;
+function relOf(id){const L=(S.tree.lay||{})[id];return L?{x:L[0],y:L[1]}:S.loc[id]}
+const GAP=30,ROWH=30;
+/* the drop-down list of an opened unit: its sub-topics, and theirs when opened, indented */
+function rowsOf(id){const out=[];const rec=(p,d)=>{if(!S.exp.has(p))return;for(const c of kids(p)){out.push([c,d]);rec(c,d+1)}};rec(id,0);return out}
+function place(){/* columns from the automatic layout, stacked tightly with their tops on one line; positions Ethan dragged win */
+  const loc={},dim={},L=S.tree.lay||{};
+  const doKids=par=>{const ks=kids(par).filter(id=>S.rel[id]);if(!ks.length)return;
+    for(const id of ks){const r=S.rel[id];if(r.g){doKids(id);let mw=0,mh=0;for(const c of kids(id)){if(!loc[c])continue;const o=L[c]?{x:L[c][0],y:L[c][1]}:loc[c];mw=Math.max(mw,o.x+dim[c].w);mh=Math.max(mh,o.y+dim[c].h)}
+        dim[id]={w:Math.max(r.w,mw+12),h:Math.max(hdrH(id)+20,mh+12)}}else{const R=rowsOf(id);dim[id]={w:r.w,h:R.length?hdrH(id)+10+R.length*ROWH+6:r.h,list:R.length>0}}}
+    const top=Math.min(...ks.map(id=>S.rel[id].y)),cols=new Map();
+    {let cur=null,end=-Infinity;for(const id of [...ks].sort((p,q)=>S.rel[p].x-S.rel[q].x)){const x=S.rel[id].x;if(x>=end-1){cur=[];cols.set(id,cur)}cur.push(id);end=Math.max(end,x+dim[id].w)}}
+    for(const col of cols.values()){col.sort((p,q)=>S.rel[p].y-S.rel[q].y);let y=top;for(const id of col){loc[id]={x:S.rel[id].x,y};y+=dim[id].h+GAP}}};
+  doKids('');S.loc=loc;S.rowPos={};
+  const pos={};const rec=(id,ox,oy)=>{if(!loc[id])return;const o=relOf(id),x=ox+o.x,y=oy+o.y;pos[id]={x,y,w:dim[id].w,h:dim[id].h,g:S.rel[id].g||dim[id].list};if(dim[id].list)rowsOf(id).forEach(([c],k)=>{S.rowPos[c]={x:x+8,y:y+hdrH(id)+8+k*ROWH,w:dim[id].w-16,h:ROWH-4,top:id}});for(const c of kids(id))rec(c,x,y)};
+  for(const id of kids(''))rec(id,0,0);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const p of Object.values(pos)){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x+p.w);y1=Math.max(y1,p.y+p.h)}
+  S.pos=pos;S.size=isFinite(x0)?{x0,y0,w:x1-x0,h:y1-y0}:{x0:0,y0:0,w:100,h:100}}
+const portY=id=>{const p=S.pos[id];return p.g?p.y+hdrH(id)/2+4:p.y+p.h/2};
+/* orthogonal routes that never cross a unit other than their own two ends (and the groups those sit in) */
+function routes(){/* 1) coarse orthogonal routes along the gaps, never through a unit other than the two ends (and the groups they sit in);
+  2) lines sharing a gap are spread onto separate tracks, so no two lines lie on top of each other
+     (lines that leave the same unit, or enter the same unit, may share their last stretch) */
+  if(S._rt&&S._rt.pos===S.pos&&S._rt.ve===S.vedges&&S._rt.ar===(S.tree&&S.tree.arrow))return S._rt.P;
+  const M=5,R=Math.round,ids=Object.keys(S.pos);
+  const bx=ids.map(id=>{const p=S.pos[id];return{id,x0:p.x-M,y0:p.y-M,x1:p.x+p.w+M,y1:p.y+p.h+M,g:p.g,r:{x0:p.x,y0:p.y,x1:p.x+p.w,y1:p.y+p.h}}}).sort((p,q)=>p.x0-q.x0);
+  const mkIdx=L=>{const xs=L.map(b=>b.x0),W=Math.max(0,...L.map(b=>b.x1-b.x0));return{L,xs,W}};
+  const IX=[mkIdx(bx.filter(b=>!b.g)),mkIdx(bx.filter(b=>b.g))];
+  const lb=(xs,v)=>{let lo=0,hi=xs.length;while(lo<hi){const m=(lo+hi)>>1;xs[m]<v?lo=m+1:hi=m}return lo};
+  const hit=(x0,y0,x1,y1,ex)=>{if(x0>x1)[x0,x1]=[x1,x0];if(y0>y1)[y0,y1]=[y1,y0];
+    for(const{L,xs,W}of IX)for(let i=lb(xs,x0-W);i<L.length&&L[i].x0<x1;i++){const b=L[i];if(b.x1>x0&&b.y0<y1&&b.y1>y0&&!ex.has(b.id))return true}return false};
+  /* gap centre lines: between a box side and the next box side across the gap */
+  const mids=(lo,hi,ov)=>{const out=new Set();for(const b of bx){const r=b.r;
+      let n1=Infinity,n0=-Infinity;for(const c of bx){if(c===b||!ov(r,c.r))continue;for(const v of[lo(c.r),hi(c.r)]){if(v>=hi(r)+1&&v<n1)n1=v;if(v<=lo(r)-1&&v>n0)n0=v}}
+      out.add(R(isFinite(n1)?(hi(r)+n1)/2:hi(r)+40));out.add(R(isFinite(n0)?(lo(r)+n0)/2:lo(r)-40))}
+    const v=[...out].sort((p,q)=>p-q),m=[];for(const x of v)if(!m.length||x-m[m.length-1]>4)m.push(x);return m};
+  const XM=mids(r=>r.x0,r=>r.x1,(a,c)=>a.y0<c.y1&&c.y0<a.y1),YM=mids(r=>r.y0,r=>r.y1,(a,c)=>a.x0<c.x1&&c.x0<a.x1);
+  const above=(xs,v)=>xs.find(x=>x>v),below=(xs,v)=>{for(let i=xs.length-1;i>=0;i--)if(xs[i]<v)return xs[i]};
+  const roomOf=(h,c,u0,u1)=>{let lo=-Infinity,hi=Infinity;for(const b of bx){const r=b.r;const a0=h?r.x0:r.y0,a1=h?r.x1:r.y1,s0=h?r.y0:r.x0,s1=h?r.y1:r.x1;
+      if(a1<=u0||a0>=u1||(s0<c&&s1>c))continue;if(s1<=c)lo=Math.max(lo,s1);else if(s0>=c)hi=Math.min(hi,s0)}
+    return[lo,hi]};/* an open side (outside the whole map) has unlimited room */
+  const USE=new Map(),TR=7;
+  const load=(h,c,u0,u1,e)=>{const L=USE.get((h?'h':'v')+R(c))||[];let n=0;for(const g of L)if(g.u1>u0&&g.u0<u1&&g.a!==e.a&&g.b!==e.b)n++;return n};
+  const capC=new Map(),cap=(h,c,u0,u1)=>{const k=h+'|'+R(c)+'|'+R(u0)+'|'+R(u1);let v=capC.get(k);if(v==null){const[lo,hi]=roomOf(h,c,u0,u1);v=isFinite(hi-lo)?Math.floor((hi-lo-2*M)/TR):1e9;capC.set(k,v)}return v};
+  const fits=(h,c,u0,u1,e)=>load(h,c,Math.min(u0,u1),Math.max(u0,u1),e)<cap(h,c,Math.min(u0,u1),Math.max(u0,u1));
+  const use=(pts,e)=>{for(let j=2;j<pts.length-1;j++){const h=pts[j-1][1]===pts[j][1],c=h?pts[j][1]:pts[j][0],u0=Math.min(h?pts[j-1][0]:pts[j-1][1],h?pts[j][0]:pts[j][1]),u1=Math.max(h?pts[j-1][0]:pts[j-1][1],h?pts[j][0]:pts[j][1]);
+    const k=(h?'h':'v')+R(c);if(!USE.has(k))USE.set(k,[]);USE.get(k).push({u0,u1,a:e.a,b:e.b})}};
+  const ok=(pts,ex)=>{for(let i=1;i<pts.length;i++)if(hit(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],ex))return false;return true};
+  const maze=(sx,sy,tx,ty,ex,m1,m2)=>{/* A* over the gap centre lines, few bends preferred */
+    const xa=Math.min(sx,tx)-300,xb=Math.max(sx,tx)+300;
+    const xsL=[...new Set([...XM.filter(x=>x>xa&&x<xb),m1,m2])].sort((p,q)=>p-q),ysL=[...new Set([...YM,sy,ty])].sort((p,q)=>p-q);
+    const nx=xsL.length,ny=ysL.length,xi=new Map(xsL.map((x,i)=>[x,i])),yi=new Map(ysL.map((y,i)=>[y,i]));
+    const goal=xi.get(m2)*ny+yi.get(ty),BEND=80,dist=new Map(),from=new Map(),heap=[];
+    const push=(c,k)=>{heap.push([c,k]);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+    const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let m=i;const a=2*i+1,b=a+1;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
+    const H=(i,j)=>Math.abs(xsL[i]-tx)+Math.abs(ysL[j]-ty);
+    const k0=((xi.get(m1)*ny+yi.get(sy))<<1)|1;dist.set(k0,0);push(H(xi.get(m1),yi.get(sy)),k0);
+    let n=0;while(heap.length&&n++<40000){const[f,k]=pop();const d=dist.get(k);const v=k&1,c=k>>1,i=(c/ny)|0,j=c%ny;if(f>d+H(i,j)+1e-6)continue;
+      if(c===goal){const pts=[[tx,ty]];let kk=k;while(kk!=null){const cc=kk>>1;pts.push([xsL[(cc/ny)|0],ysL[cc%ny]]);kk=from.get(kk)}pts.push([sx,sy]);pts.reverse();return pts}
+      for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=nx||b>=ny)continue;
+        if(hit(xsL[i],ysL[j],xsL[a],ysL[b],ex))continue;const nv=dj?1:0,nk=((a*ny+b)<<1)|nv,nd=d+Math.abs(xsL[a]-xsL[i])+Math.abs(ysL[b]-ysL[j])+(nv!==v?BEND:0)+(E&&!fits(!dj,dj?xsL[i]:ysL[j],dj?ysL[j]:xsL[i],dj?ysL[b]:xsL[a],E)?3000:0);
+        if(nd<(dist.get(nk)??Infinity)){dist.set(nk,nd);from.set(nk,k);push(nd+H(a,b),nk)}}}
+    return null};
+  const P=[],PT=[],EX=[];S._bad=[];
+  const order=S.vedges.map((e,i)=>i).filter(i=>S.pos[S.vedges[i].a]&&S.pos[S.vedges[i].b]);
+  const len=i=>{const e=S.vedges[i],A=S.pos[e.a],B=S.pos[e.b];return Math.abs(B.x-A.x-A.w)+Math.abs(portY(e.b)-portY(e.a))};
+  order.sort((p,q)=>len(p)-len(q));
+  /* keep lines where they were: a line whose two units have not moved or changed size keeps its saved route (if it still crosses nothing);
+     only the lines of units that moved are routed again. 自动排版 clears the saved routes and routes everything afresh */
+  const PR=(S.tree&&S.tree.rt)||{},sig=id=>{const p=S.pos[id];return R(p.x)+','+R(p.y)+','+R(p.w)+','+R(p.h)},pin=[];
+  let E=null;
+  for(const i of order){const e=S.vedges[i],A=S.pos[e.a],B=S.pos[e.b];E=e;
+    const ex=new Set([e.a,e.b,...ancs(e.a),...ancs(e.b)]);EX[i]=ex;
+    {const old=PR[e.a+'>'+e.b];if(old&&old.s===sig(e.a)+'|'+sig(e.b)&&Array.isArray(old.p)&&old.p.length>=2&&old.p.every(q=>Array.isArray(q)&&isFinite(q[0])&&isFinite(q[1]))&&ok(old.p,ex)){
+      const pts=old.p.map(q=>[+q[0],+q[1]]);pin[i]=1;use(pts,e);PT[i]=pts;continue}}
+    const cA=portY(e.a),cB=portY(e.b),sx=A.x+A.w,left=B.x>=sx+20,tx=left?B.x:B.x+B.w;
+    /* leave a little below the middle, arrive a little above it: lines of neighbouring units in one row never meet */
+    const sy=cA+6,ty=cB-6;let best=null;
+    if(left){const lo=Math.max(A.y,B.y)+10,hi=Math.min(A.y+(A.g?hdrH(e.a):A.h),B.y+(B.g?hdrH(e.b):B.h))-10;
+      for(const y of[(cA+cB)/2,cA,cB,(lo+hi)/2])if(y>=lo&&y<=hi&&ok([[sx,y],[tx,y]],ex)){best=[[sx,y],[tx,y]];break}}
+    const m1=above(XM,sx),m2=left?below(XM,tx):above(XM,tx);
+    if(!best&&m1!=null&&m2!=null){
+      if(left&&m1<tx&&ok([[sx,sy],[m1,sy],[m1,ty],[tx,ty]],ex))best=[[sx,sy],[m1,sy],[m1,ty],[tx,ty]];
+      else if(!left&&m1>tx&&ok([[sx,sy],[m1,sy],[m1,ty],[tx,ty]],ex))best=[[sx,sy],[m1,sy],[m1,ty],[tx,ty]];
+      if(!best){const Ys=YM.slice().sort((p,q)=>Math.abs(p-ty)+Math.abs(p-sy)-Math.abs(q-ty)-Math.abs(q-sy));
+        let first=null;for(const yc of Ys){const pts=[[sx,sy],[m1,sy],[m1,yc],[m2,yc],[m2,ty],[tx,ty]];if(ok(pts,ex)){first??=pts;if(fits(true,yc,m1,m2,e)){best=pts;break}}if(Math.abs(yc-ty)+Math.abs(yc-sy)>6000)break}
+        best??=first}
+      if(!best){const m=maze(sx,sy,tx,ty,ex,m1,m2);if(m&&ok(m,ex))best=m}}
+    if(!best){const x1=m1??sx+20;best=[[sx,sy],[x1,sy],[x1,ty],[tx,ty]];S._bad.push(e.a+'>'+e.b)}
+    const pts=[];for(const p of best){const q=pts[pts.length-1];if(q&&q[0]===p[0]&&q[1]===p[1])continue;
+      if(pts.length>=2){const r=pts[pts.length-2];if((r[0]===q[0]&&q[0]===p[0])||(r[1]===q[1]&&q[1]===p[1])){pts[pts.length-1]=p;continue}}pts.push(p)}
+    use(pts,e);PT[i]=pts}
+  /* 2) tracks: inner segments sharing a gap are spread across it; vertical ones first, then horizontal ones on their final ends */
+  const seg=(i,j)=>{const pts=PT[i],h=pts[j-1][1]===pts[j][1];return{i,j,h,c:h?pts[j][1]:pts[j][0],u0:Math.min(h?pts[j-1][0]:pts[j-1][1],h?pts[j][0]:pts[j][1]),u1:Math.max(h?pts[j-1][0]:pts[j-1][1],h?pts[j][0]:pts[j][1]),e:S.vedges[i]}};
+  const nudge=(wantH,PAD)=>{const L0=[];PT.forEach((pts,i)=>{if(!pts||pin[i])return;for(let j=1;j<pts.length;j++){const g=seg(i,j);if(g.h!==wantH)continue;if(g.h&&(j===1||j===pts.length-1))continue;
+      [g.lo,g.hi]=roomOf(g.h,g.c,g.u0,g.u1);L0.push(g)}});
+    /* segments whose free room and stretch overlap compete for the same space */
+    /* cluster: same orientation, overlapping stretch, and largely the same free room (keeps the common part of the rooms) */
+    const CL=[];for(const g of L0.sort((p,q)=>p.lo-q.lo||p.hi-q.hi)){let best=null;
+      for(const C of CL){if(isFinite(C.lo)!==isFinite(g.lo)||isFinite(C.hi)!==isFinite(g.hi))continue;const lo=Math.max(C.lo,g.lo),hi=Math.min(C.hi,g.hi);
+        if(!(g.c>C.lo&&g.c<C.hi&&C.c>g.lo&&C.c<g.hi))continue;if(isFinite(hi-lo)&&hi-lo<0.6*Math.min(C.hi-C.lo,g.hi-g.lo))continue;
+        if(!C.L.some(o=>o.u1>g.u0-PAD&&o.u0<g.u1+PAD))continue;best=C;break}
+      if(best){best.lo=Math.max(best.lo,g.lo);best.hi=Math.min(best.hi,g.hi);best.L.push(g)}else CL.push({lo:g.lo,hi:g.hi,c:g.c,L:[g]})}
+    const G=new Map(CL.map((C,k)=>[k,C.L]));
+    const last=g=>g.j===PT[g.i].length-2;
+    const share=(o,g)=>!o.h&&((o.e.a===g.e.a&&o.j===2&&g.j===2)||(o.e.b===g.e.b&&last(o)&&last(g)));
+    for(const L of G.values()){const lo=Math.max(...L.map(g=>g.lo)),hi=Math.min(...L.map(g=>g.hi));
+      /* keep the original order across the gap where possible: fewer crossings */
+      L.sort((p,q)=>p.u0-q.u0||p.u1-q.u1);const tracks=[];
+      for(const g of L){let t=tracks.findIndex(T=>T.every(o=>o.u1<=g.u0-PAD||o.u0>=g.u1+PAD||share(o,g)));if(t<0){tracks.push([]);t=tracks.length-1}tracks[t].push(g);g.t=t}
+      const n=tracks.length,room=hi-lo-2*M;if(room<=0)continue;
+      if(n===1&&L.every(g=>g.c>lo+M&&g.c<hi-M))continue;
+      const sp=isFinite(room)?Math.min(8,room/(n+1)):8,mid=(lo+hi)/2;
+      const at=t=>isFinite(lo)&&isFinite(hi)?mid+(t-(n-1)/2)*sp:isFinite(hi)?hi-M-12-sp*t:isFinite(lo)?lo+M+12+sp*t:L[0].c+(t-(n-1)/2)*sp;
+      for(const g of L){const v=at(g.t);const pts=PT[g.i];if(g.h){pts[g.j-1][1]=v;pts[g.j][1]=v}else{pts[g.j-1][0]=v;pts[g.j][0]=v}}}};
+  nudge(false,12);nudge(true,1);
+  /* 3) repair: any two lines still lying on each other (not sharing a unit) get one of them moved over a little */
+  const coll=(A,B)=>A.h===B.h&&Math.abs(A.c-B.c)<2.5&&Math.min(A.u1,B.u1)-Math.max(A.u0,B.u0)>1&&A.e.a!==B.e.a&&A.e.b!==B.e.b;
+  const OFFS=[];for(let d=3;d<=120;d+=3)OFFS.push(d,-d);
+  for(let round=0;round<4;round++){const all=[];PT.forEach((pts,i)=>{if(pts)for(let j=1;j<pts.length;j++)all.push(seg(i,j))});
+    const bk=new Map(),key=(h,c)=>(h?'h':'v')+Math.floor(c/4);for(const g of all){const k=key(g.h,g.c);if(!bk.has(k))bk.set(k,[]);bk.get(k).push(g)}
+    const near=(h,c)=>[...(bk.get(key(h,c-4))||[]),...(bk.get(key(h,c))||[]),...(bk.get(key(h,c+4))||[])];
+    let fixed=0,left=0;
+    for(const g of all){const pts=PT[g.i];if(pin[g.i])continue;if(g.j===1&&g.h||g.j===pts.length-1&&g.h)continue;
+      if(!near(g.h,g.c).some(o=>o!==g&&coll(g,o)))continue;left++;
+      const ex=EX[g.i];
+      for(const d of OFFS){const v=g.c+d,A=pts[g.j-1].slice(),B=pts[g.j].slice();if(g.h){A[1]=v;B[1]=v}else{A[0]=v;B[0]=v}
+        const prev=pts[g.j-2],next=pts[g.j+1];
+        if(hit(A[0],A[1],B[0],B[1],ex)||(prev&&hit(prev[0],prev[1],A[0],A[1],ex))||(next&&hit(B[0],B[1],next[0],next[1],ex)))continue;
+        const t={...g,c:v};if(near(g.h,v).some(o=>o.i!==g.i&&coll(t,o)))continue;
+        /* the neighbouring segments get longer or shorter: they must not land on another line either */
+        const adj=[];if(prev)adj.push({h:!g.h,c:g.h?prev[0]:prev[1],u0:Math.min(g.h?prev[1]:prev[0],v),u1:Math.max(g.h?prev[1]:prev[0],v),e:g.e,i:g.i});
+        if(next)adj.push({h:!g.h,c:g.h?next[0]:next[1],u0:Math.min(g.h?next[1]:next[0],v),u1:Math.max(g.h?next[1]:next[0],v),e:g.e,i:g.i});
+        if(adj.some(a=>near(a.h,a.c).some(o=>o.i!==g.i&&coll(a,o))))continue;
+        pts[g.j-1][g.h?1:0]=v;pts[g.j][g.h?1:0]=v;fixed++;
+        bk.get(key(g.h,g.c))?.splice(bk.get(key(g.h,g.c)).indexOf(g),1);g.c=v;const k=key(g.h,v);if(!bk.has(k))bk.set(k,[]);bk.get(k).push(g);break}}
+    if(!left||!fixed)break}
+  /* 4) last resort for a line still lying on another: route it again on fine lanes, avoiding every other line */
+  {const all=[];PT.forEach((pts,i)=>{if(pts)for(let j=1;j<pts.length;j++)all.push(seg(i,j))});
+   const key=(h,c)=>(h?'h':'v')+Math.floor(c/4),bk=new Map();const put=g=>{const k=key(g.h,g.c);if(!bk.has(k))bk.set(k,[]);bk.get(k).push(g)};all.forEach(put);
+   const near=(h,c)=>[...(bk.get(key(h,c-4))||[]),...(bk.get(key(h,c))||[]),...(bk.get(key(h,c+4))||[])];
+   const bad=new Set();for(const g of all)for(const o of near(g.h,g.c))if(o!==g&&coll(g,o)){if(pin[g.i]&&pin[o.i])continue;bad.add(pin[g.i]?o.i:pin[o.i]?g.i:g.u1-g.u0<o.u1-o.u0?g.i:o.i)}
+   if(!S.dragging)for(const i of bad){const e=S.vedges[i],ex=EX[i],pts=PT[i];
+     const clash=(x0,y0,x1,y1)=>{const h=y0===y1,t={h,c:h?y0:x0,u0:Math.min(h?x0:y0,h?x1:y1),u1:Math.max(h?x0:y0,h?x1:y1),e};return near(h,t.c).some(o=>o.i!==i&&coll(t,o))};
+     const sx=pts[0][0],sy=pts[0][1],tx=pts[pts.length-1][0],ty=pts[pts.length-1][1],xa=Math.min(sx,tx)-300,xb=Math.max(sx,tx)+300;
+     const xsS=new Set([sx,tx]),ysS=new Set([sy,ty]);for(const b of bx){if(b.x1<xa||b.x0>xb)continue;for(let k=0;k<14;k++){xsS.add(R(b.x0-3-5*k));xsS.add(R(b.x1+3+5*k))}for(let k=0;k<6;k++){ysS.add(R(b.y0-2-4*k));ysS.add(R(b.y1+2+4*k))}}
+     for(let k=0;k<20;k++){ysS.add(R(S.size.y0-14-5*k));ysS.add(R(S.size.y0+S.size.h+14+5*k))}
+     const xsL=[...xsS].filter(x=>x>=xa&&x<=xb).sort((p,q)=>p-q),ysL=[...ysS].sort((p,q)=>p-q),ny=ysL.length,xi=new Map(xsL.map((x,k)=>[x,k])),yi=new Map(ysL.map((y,k)=>[y,k]));
+     const H=(a,b)=>Math.abs(xsL[a]-tx)+Math.abs(ysL[b]-ty),dist=new Map(),from=new Map(),heap=[];
+     const push=(c,k)=>{heap.push([c,k]);let q=heap.length-1;while(q){const p=(q-1)>>1;if(heap[p][0]<=heap[q][0])break;[heap[p],heap[q]]=[heap[q],heap[p]];q=p}};
+     const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let q=0;for(;;){let m=q;const a=2*q+1,b=a+1;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===q)break;[heap[m],heap[q]]=[heap[q],heap[m]];q=m}}return t};
+     const s0=((xi.get(sx)*ny+yi.get(sy))<<1);dist.set(s0,0);push(H(xi.get(sx),yi.get(sy)),s0);const goal=xi.get(tx)*ny+yi.get(ty);let n=0,found=null;
+     while(heap.length&&n++<25000){const[f,k]=pop();const d=dist.get(k),v=k&1,c=k>>1,a0=(c/ny)|0,b0=c%ny;if(f>d+H(a0,b0)+1e-6)continue;
+       if(c===goal&&v===0){found=k;break}
+       for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=a0+di,b=b0+dj;if(a<0||b<0||a>=xsL.length||b>=ny)continue;
+         /* the first and last stretch must be horizontal, attached to the unit sides */
+         if(dj&&(c===s0>>1))continue;if(dj&&a===xi.get(tx)&&b===yi.get(ty))continue;
+         if(hit(xsL[a0],ysL[b0],xsL[a],ysL[b],ex)||clash(xsL[a0],ysL[b0],xsL[a],ysL[b]))continue;
+         const nv=dj?1:0,nk=((a*ny+b)<<1)|nv,nd=d+Math.abs(xsL[a]-xsL[a0])+Math.abs(ysL[b]-ysL[b0])+(nv!==v&&dist.size>1?60:0);
+         if(nd<(dist.get(nk)??Infinity)){dist.set(nk,nd);from.set(nk,k);push(nd+H(a,b),nk)}}}
+     if(found!=null){const np=[];let kk=found;while(kk!=null){const cc=kk>>1;np.push([xsL[(cc/ny)|0],ysL[cc%ny]]);kk=from.get(kk)}np.reverse();
+       const q=[];for(const p of np){const r=q[q.length-1],r2=q[q.length-2];if(r2&&((r2[0]===r[0]&&r[0]===p[0])||(r2[1]===r[1]&&r[1]===p[1]))){q[q.length-1]=p;continue}q.push(p)}
+       for(const L of bk.values())for(let x=L.length-1;x>=0;x--)if(L[x].i===i)L.splice(x,1);PT[i]=q;for(let j=1;j<q.length;j++)put(seg(i,j))}}}
+  const f=v=>R(v*10)/10,ar=S.tree&&S.tree.arrow,curvy=ar==='curve',smooth=ar==='smooth',F=p=>f(p[0])+','+f(p[1]);
+  /* arrow style: right-angle lines, or the same route with rounded bends (still never crosses a unit) */
+  /* smooth: one flowing curve that uses the route's bends as guide points (no straight pieces, no corners); it starts and ends level with the ports */
+  if(smooth){const U=Object.keys(S.pos).filter(id=>!N(id)?.p).map(id=>[id,S.pos[id]]);
+    /* does the bend's curve (entry e → corner c → exit x) dip into a unit other than the arrow's own two? */
+    const hits=(e,c,x,ed)=>{for(let k=1;k<12;k++){const t=k/12,u=1-t,X=u*u*e[0]+2*u*t*c[0]+t*t*x[0],Y=u*u*e[1]+2*u*t*c[1]+t*t*x[1];
+      for(const[id,r]of U){if(id===ed.a||id===ed.b)continue;if(X>r.x-2&&X<r.x+r.w+2&&Y>r.y-2&&Y<r.y+r.h+2)return true}}return false};
+    PT.forEach((pts,i)=>{if(!pts)return;const n=pts.length;if(n<3){P[i]='M'+pts.map(F).join('L');return}const ed=S.vedges[i];let d='M'+F(pts[0]);
+      for(let k=1;k<n-1;k++){const A=pts[k-1],C=pts[k],B=pts[k+1],l1=Math.hypot(C[0]-A[0],C[1]-A[1]),l2=Math.hypot(B[0]-C[0],B[1]-C[1]);
+        /* as round as possible: the whole first/last leg, half of a shared leg; tighten only where it would touch a unit */
+        const m1=k===1?l1:l1/2,m2=k===n-2?l2:l2/2;let e=C,x=C;
+        for(const f of[1,.75,.5,.3,.15,0]){const r1=m1*f,r2=m2*f;e=[C[0]+(A[0]-C[0])*r1/(l1||1),C[1]+(A[1]-C[1])*r1/(l1||1)];x=[C[0]+(B[0]-C[0])*r2/(l2||1),C[1]+(B[1]-C[1])*r2/(l2||1)];if(!f||!hits(e,C,x,ed))break}
+        d+='L'+F(e)+'Q'+F(C)+' '+F(x)}
+      P[i]=d+'L'+F(pts[n-1])})}
+  else PT.forEach((pts,i)=>{if(!pts)return;if(!curvy||pts.length<3){P[i]='M'+pts.map(p=>f(p[0])+','+f(p[1])).join('L');return}
+    let d='M'+f(pts[0][0])+','+f(pts[0][1]);for(let k=1;k<pts.length-1;k++){const a=pts[k-1],b=pts[k],c=pts[k+1],l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+      const r=Math.min(16,l1/2,l2/2);if(r<1){d+='L'+f(b[0])+','+f(b[1]);continue}const p1=[b[0]+(a[0]-b[0])*r/l1,b[1]+(a[1]-b[1])*r/l1],p2=[b[0]+(c[0]-b[0])*r/l2,b[1]+(c[1]-b[1])*r/l2];
+      d+='L'+f(p1[0])+','+f(p1[1])+'Q'+f(b[0])+','+f(b[1])+' '+f(p2[0])+','+f(p2[1])}
+    const z=pts[pts.length-1];P[i]=d+'L'+f(z[0])+','+f(z[1])});
+  S._rt={pos:S.pos,ve:S.vedges,P,PT,ar:S.tree&&S.tree.arrow};
+  if(S.tree){const rt={};PT.forEach((pts,i)=>{if(!pts)return;const e=S.vedges[i];rt[e.a+'>'+e.b]={s:sig(e.a)+'|'+sig(e.b),p:pts.map(q=>[R(q[0]*10)/10,R(q[1]*10)/10])}});S.tree.rt=rt}
+  return P}
+function reduce(E){/* transitive reduction: drop a>b when b is reachable from a another way */
+  const out={};for(const[a,b]of E)(out[a]??=[]).push(b);
+  const reach=(a,b)=>{const seen=new Set([a]),st=(out[a]||[]).filter(x=>x!==b);while(st.length){const x=st.pop();if(x===b)return true;if(seen.has(x))continue;seen.add(x);st.push(...(out[x]||[]))}return false};
+  return E.filter(([a,b])=>!reach(a,b))}
+/* numbering inside a 天赋 (a top unit tagged 天赋): 技能 k, 经验书 k.j, 知识点 k.j.i, from the current order, so moving things renumbers them */
+function numOf(id){const a=ancs(id);if(!a.length)return'';const t=a[a.length-1];if(N(t).tag!=='天赋')return'';const chain=[id,...a.slice(0,-1)].reverse();
+  return chain.map(x=>kids(N(x).p).indexOf(x)+1).join('.')}
+function rowsHtml(id,p,hs){const R=rowsOf(id);if(!R.length)return'';const w=p.w-16,h0=hdrH(id)+8;
+  return R.map(([c,d],k)=>{const n=N(c),kk=kids(c).length,[a,b]=labels(c),x0=10+d*18,tx=x0+16,ckx=w-(S.edit?40:14),avail=ckx-12-tx;
+    const pg=S.pages[c],has=pg&&(pg.text||(pg.files&&pg.files.length)||pg.video||(pg.links&&pg.links.length));
+    const cls=['row',S.done.has(c)?'done':'',has?'has':'',S.msel.has(c)?'msel':''];if(hs){if(c===S.sel)cls.push('sel');else if(hs.all.has(c))cls.push('pre');else if(hs.A.has(c))cls.push('post')}
+    /* level tag (天赋 → 技能 → 经验书 → 知识点): a small pill before the name */
+    const nb=numOf(c),a2=nb?nb+' '+a:a;
+    const tg=n.tag||'',tw=tg?tg.length*11+12:0,F='13px '+FF,lab=wrap(b?a2+'  '+b:a2,F,avail-tw,1)[0];
+    return`<g class="${cls.join(' ')}" data-row="${esc(c)}" transform="translate(8,${h0+k*ROWH})"><rect width="${w}" height="${ROWH-4}" rx="6"/>`+
+      (kk?`<g class="rt" data-rt="${esc(c)}" transform="translate(${x0+6},${(ROWH-4)/2})"><rect x="-8" y="-9" width="16" height="18" rx="4"/><path d="${S.exp.has(c)?'M-4,-2L0,2L4,-2':'M-2,-4L2,0L-2,4'}"/><title>${S.exp.has(c)?'收起':'展开'} ${kk} 个子主题</title></g>`:'')+
+      (tg?`<g class="tagp${tg==='经验书'?' bk':''}" transform="translate(${tx},${(ROWH-4)/2})"><rect y="-8" width="${tw-4}" height="16" rx="8"/><text x="${(tw-4)/2}" y="3.8">${esc(tg)}</text></g>`:'')+`<text class="rl" x="${tx+tw}" y="${(ROWH-4)/2+4.5}">${esc(lab)}<title>${esc(a+(b?' / '+b:''))}</title></text>`+
+      (has?`<circle class="doc" cx="${ckx-14}" cy="${(ROWH-4)/2}" r="2.5"/>`:'')+
+      `<g class="ck" data-ck="${esc(c)}" transform="translate(${ckx},${(ROWH-4)/2})"><circle r="7"/><path d="M-3.2,0.2L-0.9,2.5L3.3,-2.1"/><title>${S.done.has(c)?'已完成（点一下取消）':'标记为已完成'}</title></g>`+
+      (S.edit?`<g class="tg" data-tg="${esc(c)}" transform="translate(${w-14},${(ROWH-4)/2})"><rect x="-11" y="-9" width="22" height="18" rx="5"/><text y="4">⋯</text><title>更多操作</title></g>`:'')+'</g>'}).join('')}
+function draw(prev={}){
+  const hs=S.sel?hlSet():null;
+  const nodes=[...S.vis].sort((a,b)=>ancs(a).length-ancs(b).length);
+  const html=id=>{const p=S.pos[id];if(!p)return'';const n=N(id),[a,b]=labels(id),k=kids(id).length,dot=!n.p;const st=dot&&stageOf(n.s);
+    const pg=S.pages[id];const has=pg&&(pg.text||(pg.files&&pg.files.length)||pg.video||(pg.links&&pg.links.length));
+    const cls=['n',p.g?'g':'',prev[id]?'':'new',has?'has':'',S.done.has(id)?'done':'',S.msel.has(id)?'msel':''];
+    if(hs){if(id===S.sel)cls.push('sel');else if(hs.pre.has(id))cls.push('pre');else if(hs.post.has(id))cls.push('post');else if(hs.anc.has(id))cls.push('anc')}
+    const hh=p.g?box(id).h:p.h,avail=(p.g?p.w:BW)-12-(dot?30:0)-(k||S.edit?32:10)-24,ckx=p.w-(k||S.edit?44:18),tx=12+(dot?30:0),cy=p.g?hh/2+4:p.h/2;
+    return`<g class="${cls.join(' ')}" data-id="${esc(id)}" transform="translate(${p.x},${p.y})"><rect width="${p.w}" height="${p.h}" rx="${p.g?12:8}"/>`+
+      (dot?`<g class="ic" transform="translate(10,${cy-11})"><rect width="24" height="22" rx="6" style="fill:${st?st[3]:'#5b6472'};stroke:none"/><text x="12" y="15.5">${esc(icon(id))}</text></g>`:'')+
+      (()=>{const F1='500 14px '+FF,F2='11.5px '+FF;let L;
+        if(b)L=[[wrap(a,F1,avail,1)[0],'t1',cy-4],[wrap(b,F2,avail,1)[0],'t2',cy+13]];
+        else{const w=wrap(a,F1,avail,2);L=w.length>1?[[w[0],'t1',cy-3],[w[1],'t1',cy+14]]:[[w[0],'t1',cy+5]]}
+        return`<title>${esc(a+(b?' / '+b:''))}</title>`+L.map(([t,c,y])=>`<text class="${c}" x="${tx}" y="${y}">${esc(t)}</text>`).join('')})()+
+      `<g class="ck" data-ck="${esc(id)}" transform="translate(${ckx},${cy})"><circle r="8"/><path d="M-3.6,0.2L-1,2.8L3.8,-2.4"/><title>${S.done.has(id)?'已完成（点一下取消）':'标记为已完成'}</title></g>`+(has?`<circle class="doc" cx="${p.w-(k||S.edit?36:10)}" cy="10" r="3"/>`:'')+
+      rowsHtml(id,p,hs)+(S.edit?`<circle class="cn" data-cn="${esc(id)}" cx="${p.w}" cy="${cy}" r="6"><title>拖到另一个节点：添加“先学这个”的箭头</title></circle>`:'')+(k||S.edit?`<g class="tg" data-tg="${esc(id)}" transform="translate(${p.w-18},${cy})"><rect x="-13" y="-11" width="26" height="22" rx="6"/><text y="5">⋯</text><title>${k?(S.exp.has(id)?'收起':'展开')+' '+k+' 个子主题 / ':''}更多操作</title></g>`:'')+'</g>'};
+  $('#grps').innerHTML='';$('#nodes').innerHTML=nodes.filter(id=>S.pos[id]).map(html).join('');
+  const P=routes();
+  $('#edges').innerHTML=S.vedges.map((e,i)=>{let c='';
+    if(hs){if(e.raw.some(([a,b])=>hs.CA.has(a)&&(hs.CA.has(b)||hs.me.has(b))))c=' hl';else if(e.raw.some(([a,b])=>hs.A.has(b)&&(hs.A.has(a)||hs.me.has(a))))c=' hl2'}
+    if(!P[i])return'';return`<path data-a="${esc(e.a)}" data-b="${esc(e.b)}" class="e${c}" marker-end="url(#ar)" d="${P[i]}"/>`+(S.edit?`<path class="eh" data-ei="${i}" d="${P[i]}"><title>点击删除这条连线</title></path>`:'')}).join('');
+  $('#svg').classList.toggle('dimmed',!!hs);
+}
+function after(id){const seen=new Set(),st=[id,...descendants(id)];while(st.length){const y=st.pop();for(const b of S.post[y]||[]){if(!seen.has(b)){seen.add(b);st.push(b,...descendants(b))}}}seen.delete(id);for(const d of descendants(id))seen.delete(d);return seen}
+function hlSet(){const c=closure(S.sel),pre=new Set(),post=new Set();for(const x of c)pre.add(rep(x));for(const x of after(S.sel)){const r=rep(x);if(!pre.has(r))post.add(r)}
+  const anc=new Set(ancs(S.sel));for(const a of anc){pre.delete(a);post.delete(a)}pre.delete(rep(S.sel));post.delete(rep(S.sel));
+  const CA=new Set();for(const x of c){CA.add(x);for(const y of ancs(x))CA.add(y)}const A=after(S.sel);
+  const me=new Set([S.sel,...descendants(S.sel),...anc]);return{pre,post,anc,all:c,CA,A,me}}
+function partitions(){/* column group = stage, pushed right so no edge points back to an earlier group */
+  const p={};for(const id of kids(''))p[id]=N(id).s||3;
+  const E=[];for(const[a,b]of S.tree.edges){if(!N(a)||!N(b))continue;const A=top(a),B=top(b);if(A!==B)E.push([A,B])}
+  for(let i=0;i<8;i++){let ch=false;for(const[A,B]of E)if(p[A]>p[B]){p[B]=p[A];ch=true}if(!ch)break}return p}
+function lift(a,id){/* show a at the level just below the common ancestor of a and id */
+  const ca=[a,...ancs(a)],ci=new Set([id,...ancs(id)]);let prev=a;for(const x of ca){if(ci.has(x))return prev;prev=x}return prev}
+function extPre(id){const inside=new Set([id,...descendants(id)]),direct=new Set(S.pre[id]||[]),r=new Set();
+  for(const b of inside)if(b!==id)for(const a of S.pre[b]||[]){if(inside.has(a)||isAnc(a,id))continue;const L=lift(a,id);if(!direct.has(L)&&![...direct].some(d=>isAnc(d,L)||isAnc(L,d)))r.add(L)}return[...r]}
+function extPost(id){const inside=new Set([id,...descendants(id)]),r=new Set(S.post[id]||[]);
+  for(const a of inside)if(a!==id)for(const b of S.post[a]||[]){if(inside.has(b)||isAnc(b,id))continue;r.add(lift(b,id))}return[...r]}
+
+/* ---------- undo / redo and multi-select (editors) ----------
+   every saved change to the map (move, drop into a unit, add/delete, arrows, rename) is one undo step: saveTree records the state before it */
+S.msel=new Set();S.hist={base:null,undo:[],redo:[]};
+const snapOf=()=>S.tree?JSON.stringify({nodes:S.tree.nodes,edges:S.tree.edges,lay:S.tree.lay||{},arrow:S.tree.arrow||'line'}):null;
+function histMark(){const H=S.hist;if(H.base==null)return;const cur=snapOf();if(cur===H.base)return;H.undo.push(H.base);if(H.undo.length>100)H.undo.shift();H.redo=[];H.base=cur}
+function histReset(){S.hist={base:snapOf(),undo:[],redo:[]}}
+function histGo(back){const H=S.hist;if(!S.edit||!S.tree||H.base==null||drag)return;histMark();const from=back?H.undo:H.redo,to=back?H.redo:H.undo;
+  if(!from.length){toast(back?'没有可以撤销的操作了':'没有可以重做的操作了');return}
+  to.push(H.base);const s=from.pop(),d=JSON.parse(s);S.tree.nodes=d.nodes;S.tree.edges=d.edges;S.tree.lay=d.lay;S.tree.arrow=d.arrow;H.base=s;
+  for(const id of [...S.msel])if(!N(id))S.msel.delete(id);
+  rebuild();S._rt=null;saveTree();if(S.sel&&!N(S.sel))select(null);layout().then(()=>renderPanel());toast(back?'已撤销':'已重做',1500)}
+function paintSel(){for(const el of document.querySelectorAll('#nodes .n'))el.classList.toggle('msel',S.msel.has(el.dataset.id));for(const el of document.querySelectorAll('#nodes [data-row]'))el.classList.toggle('msel',S.msel.has(el.dataset.row))}
+function clearSel(){if(S.msel.size){S.msel.clear();paintSel()}}
+/* a chosen item whose unit is also chosen goes along with that unit, so it is not handled twice */
+const selRoots=ids=>{const set=new Set(ids.filter(id=>N(id)));return[...set].filter(id=>!ancs(id).some(a=>set.has(a)))};
+function moveMany(ids,tg,at){const T=S.tree.nodes,lay=(S.tree.lay??={}),t=tg.t;
+  const bad=x=>ids.some(g=>x===g||isAnc(g,x));let list=selRoots(ids).filter(id=>!(t&&(id===t||isAnc(id,t))));
+  list.sort((a,b)=>(T[a].p===T[b].p?(T[a].o||0)-(T[b].o||0):0));if(!list.length||(t&&bad(t)))return;
+  if(tg.k==='in'){let o=Math.max(0,...kids(t).filter(c=>!list.includes(c)).map(c=>T[c].o||0));for(const id of list){T[id].p=t;T[id].o=++o;delete T[id].s;delete lay[id]}S.exp.add(t);for(const a of ancs(t))S.exp.add(a)}
+  else if(tg.k==='after'){const p=T[t].p,sib=kids(p).filter(c=>!list.includes(c));sib.splice(sib.indexOf(t)+1,0,...list);for(const id of list){T[id].p=p;delete T[id].s;delete lay[id]}sib.forEach((c,i)=>{T[c].o=i+1});for(const a of [p,...ancs(p)])if(a)S.exp.add(a)}
+  else if(tg.k==='blank'){let o=Math.max(0,...kids('').map(c=>T[c].o||0));list.forEach((id,i)=>{const st=N(top(id)).s||3;if(T[id].p){T[id].p='';T[id].s=st;T[id].o=++o}if(at)lay[id]=[Math.round(at.x/8)*8,Math.round((at.y+i*64)/8)*8]})}
+  else return;
+  rebuild();saveExp();saveTree();S._rt=null;
+  toast(tg.k==='in'?`已把 ${list.length} 项放进“${name(t)}”`:tg.k==='after'?`已把 ${list.length} 项移到“${name(t)}”后面`:`${list.length} 项现在是大单元`);layout()}
+function delMany(ids){const roots=selRoots(ids),all=new Set();for(const id of roots){all.add(id);for(const d of descendants(id))all.add(d)}
+  const T=S.tree.nodes,par=roots.length===1?T[roots[0]]?.p:'';for(const x of all){delete T[x];if(S.tree.lay)delete S.tree.lay[x];S.exp.delete(x);S.msel.delete(x)}
+  S.tree.edges=S.tree.edges.filter(([a,b])=>!all.has(a)&&!all.has(b));saveExp();rebuild();saveTree();S._rt=null;
+  if(S.sel&&!N(S.sel))select(par&&N(par)?par:null);layout(par||undefined)}
+function askDeleteMany(ids){const roots=selRoots(ids);if(!roots.length)return;if(roots.length===1)return askDelete(roots[0]);
+  const d=roots.reduce((s,id)=>s+descendants(id).length,0);confirmBox(`删除选中的 ${roots.length} 项${d?`（连同里面的 ${d} 个子主题）`:''}？删错了可以按 Ctrl+Z 撤销。`,()=>delMany(roots))}
+const isMac=/Mac|iPhone|iPad/.test(navigator.platform||'');
+function toggleSel(id){S.msel.has(id)?S.msel.delete(id):S.msel.add(id);paintSel()}
+
+/* ---------- view: pan / zoom ---------- */
+const vp=$('#vp'),stage=$('#stage');
+function applyView(){const v=S.view;vp.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);const z=$('#zpct');if(z)z.textContent=Math.round(v.k*100)+'%'}
+function zoomAt(f,cx,cy){const v=S.view,k=Math.min(3,Math.max(.15,v.k*f));v.x=cx-(cx-v.x)*k/v.k;v.y=cy-(cy-v.y)*k/v.k;v.k=k;applyView()}
+function fit(){const W=stage.clientWidth,H=stage.clientHeight,s=S.size;if(!s)return;const k=Math.min(1.2,Math.max(.15,Math.min((W-40)/s.w,(H-80)/s.h)));S.view={k,x:(W-s.w*k)/2-s.x0*k,y:(H-s.h*k)/2-s.y0*k};applyView()}
+function fitStart(){const W=stage.clientWidth,H=stage.clientHeight,s=S.size;const k=Math.min(1,Math.max(.55,(H-70)/s.h));if(s.w*k<W-40)return fit();S.view={k,x:24-s.x0*k,y:Math.max(10,(H-s.h*k)/2)-s.y0*k};applyView()}
+function center(id){const p=S.pos[id]||S.rowPos?.[id];if(!p)return;const W=stage.clientWidth-(S.sel&&innerWidth>600?$('#panel').offsetWidth:0),H=stage.clientHeight*(innerWidth<=600&&S.sel?.22:1);
+  const k=Math.max(S.view.k,.8);S.view={k,x:W/2-(p.x+Math.min(p.w,W/k*.6)/2)*k,y:H/2-(p.y+Math.min(p.h,60)/2)*k};applyView()}
+const ptrs=new Map();let moved=false,pinch=null,drag=null,raf=0;
+const gpt=e=>{const r=stage.getBoundingClientRect();return{x:(e.clientX-r.left-S.view.x)/S.view.k,y:(e.clientY-r.top-S.view.y)/S.view.k}};
+const redraw=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;place();draw(S.pos)})};
+stage.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;drag=null;closeMenu();
+  if(ptrs.size===2){drag=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)};return}
+  if(!S.edit||!S.tree||e.button>0)return;const cn=e.target.closest('[data-cn]');
+  /* Ctrl/⌘/Shift + drag on empty space: draw a box to choose several units */
+  if((e.ctrlKey||e.metaKey||e.shiftKey)&&!cn&&!e.target.closest('.n')){e.preventDefault();drag={t:'band',p0:gpt(e),base:new Set(S.msel)};return}
+  if(cn){e.preventDefault();drag={t:'link',from:cn.dataset.cn,p0:gpt(e)};return}
+  const rw=e.target.closest('[data-row]');if(rw&&!e.target.closest('[data-tg],[data-ck],[data-rt]')){drag={t:'row',id:rw.dataset.row,p0:gpt(e)};if(S.msel.has(drag.id)&&S.msel.size>1)drag.grp=selRoots([...S.msel]);return}
+  const n=e.target.closest('.n');if(n&&!rw&&!e.target.closest('[data-tg],[data-ck]')){const id=n.dataset.id;drag={t:'move',id,p0:gpt(e),o:relOf(id)};
+    /* dragging one of several chosen units moves them all together */
+    if(S.msel.has(id)&&S.msel.size>1){drag.grp=selRoots([...S.msel]);drag.os={};for(const x of drag.grp)if(S.pos[x]){const o=relOf(x);if(o)drag.os[x]={x:o.x,y:o.y}}}}});
+stage.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(ptrs.size===2&&pinch){p.x=e.clientX;p.y=e.clientY;const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=stage.getBoundingClientRect();zoomAt(d/pinch.d,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);pinch.d=d;moved=true;return}
+  if(!moved&&Math.hypot(dx,dy)<5)return;if(!moved){moved=true;stage.setPointerCapture(e.pointerId);stage.classList.add('drag')}
+  if(drag?.t==='row'){const g=gpt(e);drag.tg=dropAt(e,drag.id);showDrop(drag.tg,e);const lab=name(drag.id);$('#tmp').innerHTML=`<g class="ghost" transform="translate(${g.x+10},${g.y-14})"><rect width="${Math.min(260,lab.length*14+24)}" height="26" rx="6"/><text x="12" y="17">${esc(lab)}</text></g>`;return}
+  if(drag?.t==='move'){S.dragging=true;drag.tg=dropAt(e,drag.id);if(drag.tg.k==='blank')drag.tg=null;showDrop(drag.tg,e);const g=gpt(e);let x=Math.round((drag.o.x+g.x-drag.p0.x)/8)*8,y=Math.round((drag.o.y+g.y-drag.p0.y)/8)*8;
+    if(drag.os){const g0=gpt(e),dx=Math.round((g0.x-drag.p0.x)/8)*8,dy=Math.round((g0.y-drag.p0.y)/8)*8;
+      for(const[k,o]of Object.entries(drag.os)){let X=o.x+dx,Y=o.y+dy;const pp=N(k).p;if(pp){X=Math.max(12,X);Y=Math.max(hdrH(pp)+8,Y)}(S.tree.lay??={})[k]=[X,Y]}redraw();return}
+    const par=N(drag.id).p;if(par){x=Math.max(12,x);y=Math.max(hdrH(par)+8,y)}(S.tree.lay??={})[drag.id]=[x,y];redraw();return}
+  if(drag?.t==='band'){const g=gpt(e),x0=Math.min(g.x,drag.p0.x),y0=Math.min(g.y,drag.p0.y),x1=Math.max(g.x,drag.p0.x),y1=Math.max(g.y,drag.p0.y);
+    $('#tmp').innerHTML=`<rect class="band" x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}"/>`;S.msel=new Set(drag.base);
+    for(const id of kids('')){const r=S.pos[id];if(r&&r.x<x1&&r.x+r.w>x0&&r.y<y1&&r.y+r.h>y0)S.msel.add(id)}paintSel();return}
+  if(drag?.t==='link'){const g=gpt(e),A=S.pos[drag.from];$('#tmp').innerHTML=A?`<path class="e hl" marker-end="url(#ar)" d="M${A.x+A.w},${A.g?A.y+hdrH(drag.from)/2:A.y+A.h/2}L${g.x},${g.y}"/>`:'';
+    const el=document.elementFromPoint(e.clientX,e.clientY),t=el?.closest('[data-row]')||el?.closest('.n');for(const x of document.querySelectorAll('.drop'))x.classList.remove('drop');if(t&&(t.dataset.row||t.dataset.id)!==drag.from)t.classList.add('drop');return}
+  S.view.x+=dx;S.view.y+=dy;p.x=e.clientX;p.y=e.clientY;applyView()});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;stage.classList.remove('drag');
+  if(drag&&(drag.t==='row'||drag.t==='move'))showDrop(null);
+  if(drag&&drag.t==='band'){$('#tmp').innerHTML='';if(moved&&S.msel.size)toast(`已选中 ${S.msel.size} 个。拖动其中一个可一起移动，Delete 删除，Esc 取消`,2500)}
+  if(drag&&moved&&drag.t==='row'){$('#tmp').innerHTML='';const tg=dropAt(e,drag.id);if(tg.k&&!tg.no){if(drag.grp)moveMany(drag.grp,tg,gpt(e));else moveNode(drag.id,tg,gpt(e))}else draw(S.pos)}
+  if(drag&&moved){if(drag.t==='move'){S.dragging=false;const tg=drag.tg;if(tg&&tg.k&&!tg.no){const L=drag.o;if(L)(S.tree.lay??={})[drag.id]=[L.x,L.y];if(drag.os)for(const[k,o]of Object.entries(drag.os))S.tree.lay[k]=[o.x,o.y];if(drag.grp)moveMany(drag.grp,tg);else moveNode(drag.id,tg)}else{saveTree();S._rt=null;draw(S.pos);if(!S.pathId&&!S.layHint){S.layHint=1;toast(S.defPid?'原默认路径总是自动排版，手动位置不会保存。想保留位置，点右上角“保存”存成一条路径。':'默认路径总是自动排版。想保留手动摆的位置，点右上角“保存”存成一条路径。',5000)}}}if(drag.t==='link'){$('#tmp').innerHTML='';const el=document.elementFromPoint(e.clientX,e.clientY),t0=el?.closest('[data-row]')||el?.closest('.n'),t=t0&&{dataset:{id:t0.dataset.row||t0.dataset.id}};
+    if(t&&t.dataset.id!==drag.from){const err=addPre(drag.from,t.dataset.id);toast(err||`已添加：先学“${name(drag.from)}”，再学“${name(t.dataset.id)}”`)}else draw(S.pos)}}
+  drag=null};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',e=>{drag=null;$('#tmp').innerHTML='';up(e)});
+/* drag a topic or unit somewhere else in the tree.
+   onto a unit header → last item inside that unit; onto a list row → right after that row (same level);
+   onto blank space (topics only) → a new top unit at that spot */
+function dropAt(e,id){const G=drag?.grp||[id],own=drag&&drag.t==='move'?new Set(G):null;let el=null;
+  for(const x of document.elementsFromPoint(e.clientX,e.clientY)){if(own&&x.closest&&own.has(x.closest('.n')?.dataset.id))continue;el=x;break}
+  if(!el||!stage.contains(el)||el.closest('.menu'))return{};
+  const bad=x=>G.some(g=>x===g||ancs(x).includes(g));const rw=el.closest('[data-row]'),n=el.closest('.n');
+  if(rw){const t=rw.dataset.row;return bad(t)?{no:1,el:rw,t}:{k:'after',t,el:rw}}
+  if(n){const t=n.dataset.id;if(t===N(id).p)return{no:1,el:n,t,same:1};return bad(t)?{no:1,el:n,t}:{k:'in',t,el:n}}
+  return N(id).p?{k:'blank'}:{}}
+function showDrop(tg,e){for(const x of document.querySelectorAll('.drop,.dropafter,.nodrop'))x.classList.remove('drop','dropafter','nodrop');let h=$('#dhint');
+  if(!tg||!e||(!tg.k&&!tg.no)){if(h)h.remove();return}
+  if(tg.el)tg.el.classList.add(tg.no?'nodrop':tg.k==='after'?'dropafter':'drop');
+  if(!h){h=document.createElement('div');h.id='dhint';document.body.appendChild(h)}
+  h.className=tg.no?'no':'';h.textContent=tg.no?(tg.same?'已经在这里面':'不能放进它自己里面'):tg.k==='in'?`放进“${name(tg.t)}”`:tg.k==='after'?`放到“${name(tg.t)}”后面`:'变成新的大单元';
+  h.style.left=e.clientX+'px';h.style.top=e.clientY+'px'}
+function moveNode(id,tg,at){const T=S.tree.nodes,n=T[id];if(!n)return;const st=N(top(id)).s||3,wasTop=!n.p,lay=(S.tree.lay??={});
+  const renum=(p,list)=>list.forEach((c,i)=>{T[c].o=i+1});
+  if(tg.k==='in'){const t=tg.t;n.p=t;n.o=Math.max(0,...kids(t).filter(c=>c!==id).map(c=>T[c].o||0))+1;delete n.s;delete lay[id];S.exp.add(t);for(const a of ancs(t))S.exp.add(a)}
+  else if(tg.k==='after'){const t=tg.t,p=T[t].p;const list=kids(p).filter(c=>c!==id);list.splice(list.indexOf(t)+1,0,id);n.p=p;renum(p,list);delete n.s;delete lay[id];for(const a of [p,...ancs(p)])S.exp.add(a)}
+  else if(tg.k==='blank'){n.p='';n.s=st;n.o=Math.max(0,...kids('').map(c=>T[c].o||0))+1;if(at)lay[id]=[Math.round(at.x/8)*8,Math.round(at.y/8)*8]}
+  else return;
+  rebuild();saveExp();saveTree();S._rt=null;
+  toast(tg.k==='blank'?`“${name(id)}”现在是一个大单元`:tg.k==='in'?`已把“${name(id)}”放进“${name(tg.t)}”`:`已把“${name(id)}”移到“${name(tg.t)}”后面`);
+  layout().then(()=>select(id,true))}
+/* a direct arrow a→b is redundant when b can already be reached from a through other arrows: keep only the essential ones */
+function chain(E,a,b,skip){const out={};for(const[x,y]of E){if(skip&&x===skip[0]&&y===skip[1])continue;(out[x]??=[]).push(y)}
+  const from=new Map([[a,null]]),q=[a];while(q.length){const x=q.shift();for(const y of out[x]||[]){if(from.has(y))continue;from.set(y,x);if(y===b){const p=[b];let z=x;while(z!=null){p.push(z);z=from.get(z)}return p.reverse()}q.push(y)}}return null}
+function reduceEdges(E){const seen=new Set(),U=[];for(const e of E){const k=e[0]+'>'+e[1];if(!seen.has(k)){seen.add(k);U.push(e)}}
+  const keep=[],removed=[];for(const e of U)(chain(U,e[0],e[1],e)?removed:keep).push(e);return{keep,removed}}
+function addPre(a,id){if(a===id||isAnc(a,id)||isAnc(id,a))return'不能把自己、上级或下级设为前置。';
+  {const p=chain(S.tree.edges,a,id);if(p)return`不需要：已经能通过“${p.map(name).join(' → ')}”间接学到。`}
+  if(closure(a).has(id))return'这样会形成循环：前者本身就依赖后者。';
+  if((S.pre[id]||[]).includes(a))return'已经是前置了。';
+  S.tree.edges.push([a,id]);const r=reduceEdges(S.tree.edges);S.tree.edges=r.keep;
+  if(r.removed.length)setTimeout(()=>toast(`已添加。同时去掉了 ${r.removed.length} 条变得多余的箭头：`+r.removed.map(([x,y])=>name(x)+'→'+name(y)).join('，')),60);
+  rebuild();saveTree();computeEdges();draw(S.pos);renderPanel();return''}
+function removeEdge(a,b){S.tree.edges=S.tree.edges.filter(([x,y])=>!(x===a&&y===b));rebuild();saveTree();computeEdges();draw(S.pos);renderPanel()}
+function openEdgeMenu(ids,cx,cy){const raw=ids.flatMap(i=>S.vedges[i]?.raw||[]);if(!raw.length)return;closeMenu();const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  m.innerHTML=(raw.length>1?'<div class="hint" style="padding:6px 12px 2px">这里有几条连线重叠，选要删的那条：</div>':'')+raw.map(([a,b],k)=>`<button role="menuitem" class="danger" data-k="${k}">删除连线：${esc(name(a))} → ${esc(name(b))}</button>`).join('');
+  document.body.appendChild(m);m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,cx))+'px';m.style.top=Math.max(8,Math.min(innerHeight-m.offsetHeight-8,cy+8))+'px';
+  m.onclick=ev=>{const b=ev.target.closest('[data-k]');if(!b)return;closeMenu();const[x,y]=raw[+b.dataset.k];removeEdge(x,y);toast('已删除连线')}}
+stage.addEventListener('wheel',e=>{e.preventDefault();closeMenu();const r=stage.getBoundingClientRect();if(e.ctrlKey||e.metaKey)zoomAt(Math.exp(-Math.max(-40,Math.min(40,e.deltaY))*.008),e.clientX-r.left,e.clientY-r.top);else{S.view.x-=e.deltaX;S.view.y-=e.deltaY;applyView()}},{passive:false});
+stage.addEventListener('click',e=>{if(moved)return;
+  if(S.edit&&(e.ctrlKey||e.metaKey||e.shiftKey)){const t=e.target.closest('[data-row]')?.dataset.row||e.target.closest('.n')?.dataset.id;if(t){toggleSel(t);return}}
+  if(S.msel.size&&!e.target.closest('[data-ck],[data-rt],[data-tg]'))clearSel();const eh=e.target.closest('[data-ei]');if(eh){const ids=[...new Set(document.elementsFromPoint(e.clientX,e.clientY).filter(x=>x.dataset&&x.dataset.ei).map(x=>+x.dataset.ei))];openEdgeMenu(ids,e.clientX,e.clientY);return}const ck=e.target.closest('[data-ck]');if(ck){toggleDone(ck.dataset.ck);return}const rt=e.target.closest('[data-rt]');if(rt){toggle(rt.dataset.rt);return}const tg=e.target.closest('[data-tg]');if(tg){openMenu(tg.dataset.tg,tg.getBoundingClientRect());return}const rw=e.target.closest('[data-row]');if(rw){select(rw.dataset.row);return}const n=e.target.closest('.n');if(n){const id=n.dataset.id;/* a unit opens its drop-down list when chosen; choosing it again closes the list */if(kids(id).length&&(S.sel===id||!S.exp.has(id)))toggle(id);select(id)}else if(S.sel)select(null)});
+
+$('#zin').onclick=()=>zoomAt(1.25,stage.clientWidth/2,stage.clientHeight/2);
+$('#zout').onclick=()=>zoomAt(.8,stage.clientWidth/2,stage.clientHeight/2);
+$('#zfit').onclick=fit;
+$('#zpct').onclick=()=>zoomAt(1/S.view.k,stage.clientWidth/2,stage.clientHeight/2);
+/* keyboard: + / − to zoom, 0 for 100%, F to show the whole map */
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]')||document.querySelector('.modal'))return;const c=stage.clientWidth/2,m=stage.clientHeight/2;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='+'||e.key==='='){e.preventDefault();zoomAt(1.25,c,m)}else if(e.key==='-'||e.key==='_'){e.preventDefault();zoomAt(.8,c,m)}else if(e.key==='0')zoomAt(1/S.view.k,c,m);else if(e.key==='f'||e.key==='F')fit()});
+/* Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z or Ctrl+Y redo · Ctrl/⌘+A choose all units · Delete removes the chosen · Esc clears. Inside a text box the keys keep their usual meaning */
+addEventListener('keydown',e=>{if(!S.edit||!S.tree)return;const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]')||document.querySelector('.modal'))return;
+  const mod=e.ctrlKey||e.metaKey,k=(e.key||'').toLowerCase();
+  if(mod&&!e.altKey&&k==='z'){e.preventDefault();histGo(!e.shiftKey);return}
+  if(mod&&!e.altKey&&!e.shiftKey&&k==='y'){e.preventDefault();histGo(false);return}
+  if(mod&&!e.altKey&&!e.shiftKey&&k==='a'){e.preventDefault();S.msel=new Set(kids('').filter(id=>S.pos&&S.pos[id]));paintSel();toast(`已选中全部 ${S.msel.size} 个大单元。拖动其中一个可一起移动，Delete 删除，Esc 取消`,2500);return}
+  if(!mod&&!e.altKey&&(e.key==='Delete'||e.key==='Backspace')){const ids=S.msel.size?[...S.msel]:S.sel?[S.sel]:[];if(!ids.length)return;e.preventDefault();askDeleteMany(ids);return}
+  if(e.key==='Escape')clearSel()});
+function saveExp(){lsSet('mm-exp',[...S.exp])}
+function toggle(id){S.exp.has(id)?S.exp.delete(id):S.exp.add(id);saveExp();if(S.rel&&S.pos){place();draw(S.pos)}else layout(id)}
+$('#expAll').onclick=()=>{for(const id in S.tree?.nodes||{})if(kids(id).length)S.exp.add(id);saveExp();layout().then(fit)};
+$('#colAll').onclick=()=>{S.exp.clear();saveExp();layout().then(fit)};
+async function reveal(id){let ch=false;for(const a of ancs(id))if(!S.exp.has(a)){S.exp.add(a);ch=true}if(ch){saveExp();if(S.rel&&S.pos){place();draw(S.pos)}else await layout()}}
+
+/* ---------- language ---------- */
+function setLang(l){S.lang=l;lsSet('mm-lang',l);for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',b.dataset.lang===l);
+  $('#legend').innerHTML=STAGES.map(s=>`<span><i style="background:${s[3]}"></i>${l==='en'?s[2]:s[1]}</span>`).join('')+`<span><b class="k" style="background:var(--hl)"></b>${l==='en'?'learn first':'要先学'}</span><span><b class="k" style="background:#d6e8ff;border:1px solid #5b9be0"></b>${l==='en'?'unlocks':'之后可学'}</span>`;
+  if(S.tree){layout(S.sel||undefined);renderPanel()}}
+for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>setLang(b.dataset.lang);
+
+/* ---------- search ---------- */
+const q=$('#q'),res=$('#res');let hits=[],hi=0;
+function search(){const t=q.value.trim().toLowerCase();if(!t||!S.tree){res.style.display='none';return}
+  hits=Object.entries(S.tree.nodes).filter(([id,n])=>(n.zh||'').toLowerCase().includes(t)||(n.en||'').toLowerCase().includes(t)).map(([id,n])=>{const z=(n.zh||'').toLowerCase(),e=(n.en||'').toLowerCase();return[id,z===t||e===t?0:z.startsWith(t)||e.startsWith(t)?1:2]}).sort((a,b)=>a[1]-b[1]).slice(0,12).map(x=>x[0]);hi=0;
+  res.innerHTML=hits.length?hits.map((id,i)=>`<button role="option" data-id="${esc(id)}" class="${i===0?'on':''}">${esc(N(id).zh)}<small>${esc(N(id).en)}</small></button>`).join(''):'<div class="none" style="padding:10px 12px">没有找到</div>';res.style.display='block'}
+q.addEventListener('input',search);q.addEventListener('focus',search);
+q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;[...res.children].forEach((c,i)=>c.classList.toggle('on',i===hi))}
+  if(e.key==='Enter'&&hits[hi]){go(hits[hi])}if(e.key==='Escape'){q.blur();res.style.display='none'}});
+res.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-id]');if(b){e.preventDefault();go(b.dataset.id)}});
+q.addEventListener('blur',()=>setTimeout(()=>res.style.display='none',150));
+async function go(id){res.style.display='none';q.value='';q.blur();await reveal(id);select(id,true)}
+
+/* ---------- selection & panel ---------- */
+function select(id,cen){if(id&&!N(id))id=null;if(S.sel!==id){S.editText=null;S.renaming=false}S.sel=id;
+  try{history.replaceState(null,'',id?'#'+id:location.pathname+location.search)}catch(e){}
+  $('#panel').classList.toggle('open',!!id);if(S.pos&&S.vis)draw(S.pos);renderPanel();if(id&&cen)center(id)}
+$('#close').onclick=()=>select(null);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('input,textarea')&&!document.querySelector('.modal'))select(null)});
+function chip(id,cls='',rm=''){return`<button class="chip ${cls}" data-go="${esc(id)}">${esc(name(id))}${rm?`<span class="rm" data-rm="${esc(rm)}" aria-label="移除" role="button">×</span>`:''}</button>`}
+function fmtSize(b){return b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'}
+/* "completed" is each visitor's own progress: kept in this browser and, when signed in, in the visitor's private db space */
+function toggleDone(id){S.done.has(id)?S.done.delete(id):S.done.add(id);saveDone();if(S.pos&&S.vis)draw(S.pos);if(S.sel===id)renderPanel()}
+let doneChain=Promise.resolve();
+function saveDone(){lsSet('mm-done',[...S.done]);if(S.doneDoc){const v={done:[...S.done],updated:Date.now()};doneChain=doneChain.then(()=>S.doneDoc.set(v)).catch(()=>{})}}
+function renderPanel(){const pin=$('#pin'),id=S.sel;if(!id||!N(id)){pin.innerHTML='';return}
+  const ta=pin.querySelector('textarea.ed'),focus=ta&&document.activeElement===ta?[ta.selectionStart,ta.selectionEnd,ta.scrollTop]:null;
+  const n=N(id),pg=S.pages[id]||{},E=S.edit,an=ancs(id).reverse(),pre=(S.pre[id]||[]),xpre=extPre(id),post=extPost(id),kk=kids(id);
+  const all=topo(closure(id));const st=!n.p&&stageOf(n.s);
+  let h=`<nav class="crumb">${an.map(a=>`<button data-go="${esc(a)}">${esc(name(a))}</button>`).join('<span>›</span>')}${st?`<span>${S.lang==='en'?st[2]:st[1]}</span>`:''}</nav>`;
+  {const lt=n.tag||(ancs(id).some(a=>N(a).tag)?'知识点':''),nb=numOf(id);if(lt)h+=`<span class="ptag">${esc(lt)}${nb?' '+nb:''}</span>`}h+=`<h2>${esc(S.lang==='en'?n.en||n.zh:n.zh||n.en)}</h2>${S.lang==='both'&&n.en?`<p class="en">${esc(n.en)}</p>`:''}<button class="btn sm donebtn" id="doneB" aria-pressed="${S.done.has(id)}">${S.done.has(id)?'✓ 已完成':'标记为已完成'}</button>`;
+  if(E){h+=S.renaming?`<form class="form" id="rn"><label>中文名<input id="rzh" value="${esc(n.zh)}"></label><label>English name<input id="ren" value="${esc(n.en)}"></label>${!n.p?`<label>图标（1–3 个字符，如 ∫ 或 xy）<input id="ric" maxlength="3" value="${esc(icon(id))}"></label><label>阶段<select id="rst">${STAGES.map(s=>`<option value="${s[0]}" ${s[0]===n.s?'selected':''}>${s[1]}</option>`).join('')}</select></label>`:''}<div><button class="btn sm pri">保存名称</button> <button type="button" class="btn sm" id="rnc">取消</button></div></form>`:`<p style="margin:8px 0 0"><button class="btn sm" id="rnb">改名</button></p>`}
+  h+=`<h3>前置知识<span class="sp"></span></h3><div class="chips">${pre.length||xpre.length?pre.map(p=>chip(p,'pre',E?p:'')).join('')+xpre.map(p=>chip(p,'pre')).join(''):'<span class="none">没有前置，可以从这里开始。</span>'}</div>${xpre.length&&E?'<p class="hint">没有 × 的是子主题各自的前置，要改请到对应的子主题里改。</p>':''}`;
+  if(E)h+=`<form class="addpre" id="ap"><input id="apq" list="apl" placeholder="添加前置知识（输入名称）"><datalist id="apl"></datalist><button class="btn">添加</button></form><p class="err" id="aperr" hidden></p>`;
+  if(all.length)h+=`<details class="path"><summary>完整学习顺序：先学这 ${all.length} 个知识点</summary><ol>${all.map(x=>`<li><button data-go="${esc(x)}">${esc(name(x))}</button></li>`).join('')}</ol></details>`;
+  if(post.length)h+=`<h3>学完可以接着学</h3><div class="chips">${post.map(p=>chip(p)).join('')}</div>`;
+  if(kk.length||E)h+=`<h3>子主题 <span class="status">${kk.length||''}</span><span class="sp"></span>${E?'<button class="btn sm" id="addKid">添加子主题</button>':''}</h3><div class="chips">${kk.map(k=>chip(k)).join('')||'<span class="none">还没有子主题。</span>'}</div>`;
+  const lk=pg.links||[];
+  if(lk.length||E)h+=`<h3>视频链接<span class="sp"></span></h3><div class="vlinks">${lk.map((x,i)=>`<div class="vl">${x.pending?`<span class="none">▶ ${esc(x.title)}（上线时放入）</span>`:`<a href="${esc(x.url)}" target="_blank" rel="noopener">▶ ${esc(x.title||x.url)}</a>`}${E?`<button class="btn sm danger" data-rml="${i}">移除</button>`:''}</div>`).join('')||'<span class="none">还没有视频链接。</span>'}</div>`+(E?`<form class="addpre" id="alk"><input id="alkt" placeholder="标题（如 理论篇）"><input id="alku" placeholder="https://…"><button class="btn">添加</button></form>`:'');
+  if(pg.video||E)h+=`<h3>教学视频<span class="sp"></span>${E?`<button class="btn sm" id="upV">${pg.video?'更换':'上传'}视频</button>${pg.video?'<button class="btn sm danger" id="rmV">移除</button>':''}`:''}</h3>`+(pg.video?(pg.video.pending?`<p class="none">${esc(pg.video.name)}（上线时放入）</p>`:`<div class="vid"><video controls preload="metadata" src="${esc(encodeURI(pg.video.url))}"></video></div>`):`<div class="slot">视频位：还没有视频（MP4 或 WebM，20 MB 以内）</div>`);
+  h+=`<h3>讲义<span class="sp"></span><span class="status" id="tst"></span>${E?`<button class="btn sm" id="edT">${S.editText===id?'完成':'编辑'}</button>`:''}</h3>`;
+  if(E&&S.editText===id)h+=`<textarea class="ed" id="ta" placeholder="像教科书一样写：定义、例题、练习……">${esc(pg.text||'')}</textarea><p class="hint">支持 Markdown（# 标题、**粗体**、- 列表、&gt; 例题框）和 LaTeX 公式：行内 $x^2$，独立一行 $$\\frac{dy}{dx}$$。自动保存。</p>`;
+  else h+=pg.text?`<div class="doc" id="docv"></div>`:`<p class="none">${E?'还没有讲义，点“编辑”开始写。':'讲义还在准备中。'}</p>`;
+  const files=pg.files||[];
+  if(files.length||E)h+=`<h3>附件<span class="sp"></span>${E?'<button class="btn sm" id="upF">上传 Word / PDF</button>':''}</h3>`+(files.length?`<ul class="files">${files.map((f,i)=>`<li><span class="ftype">${esc((f.name.split('.').pop()||'').toUpperCase())}</span><span class="nm">${esc(f.name)}</span><span class="sz">${fmtSize(f.size||0)}</span>${f.pending?'<span class="none">上线时放入</span>':`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(encodeURI(f.url))}" download="${esc(f.name)}" target="_blank" rel="noopener">下载</a>`}${E?`<button class="btn sm danger" data-rmf="${i}" aria-label="删除附件">删除</button>`:''}</li>`).join('')}</ul>`:'<p class="none">还没有附件。</p>');
+  if(E)h+=`<div class="dz"><button class="btn sm danger" id="del">删除这个主题${kk.length?'及其子主题':''}</button></div>`;
+  pin.innerHTML=h;
+  if(!(E&&S.editText===id)&&pg.text)renderDoc($('#docv'),pg.text);
+  const t=$('#ta');if(t){t.oninput=()=>{queuePage(id,{text:t.value})};if(focus){t.focus();t.setSelectionRange(focus[0],focus[1]);t.scrollTop=focus[2]}}
+  bindPanel(id)}
+function bindPanel(id){const pin=$('#pin');
+  pin.onclick=e=>{const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();removePre(rm.dataset.rm,id);return}
+    const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+    const d=e.target.closest('[data-dl]');if(d){download(id,+d.dataset.dl,d);return}
+    const r=e.target.closest('[data-rmf]');if(r){removeFile(id,+r.dataset.rmf);return}};
+  const on=(s,f)=>{const el=pin.querySelector(s);if(el)el.onclick=f};
+  on('#rnb',()=>{S.renaming=true;renderPanel();$('#rzh').focus()});
+  on('#rnc',()=>{S.renaming=false;renderPanel()});
+  const rn=$('#rn');if(rn)rn.onsubmit=e=>{e.preventDefault();const n=N(id);n.zh=$('#rzh').value.trim()||n.zh;n.en=$('#ren').value.trim();if($('#rst'))n.s=+$('#rst').value;if($('#ric')){const v=$('#ric').value.trim();if(v&&v!==ICONS[id])n.ic=v;else delete n.ic}S.renaming=false;saveTree();rebuild();layout(id);renderPanel()};
+  const ap=$('#ap');if(ap){const dl=$('#apl');$('#apq').onfocus=()=>{if(!dl.children.length)dl.innerHTML=Object.entries(S.tree.nodes).map(([k,n])=>`<option value="${esc(n.zh+' · '+n.en)}">`).join('')};
+    ap.onsubmit=e=>{e.preventDefault();const v=$('#apq').value.trim();const hit=Object.entries(S.tree.nodes).find(([k,n])=>n.zh+' · '+n.en===v||n.zh===v||n.en.toLowerCase()===v.toLowerCase());const er=$('#aperr');
+      const fail=m=>{er.textContent=m;er.hidden=false};if(!hit)return fail('没找到这个知识点，从下拉里选一个。');const a=hit[0];
+      const err=addPre(a,id);if(err)return fail(err)}}
+  on('#addKid',()=>addChild(id));
+  on('#doneB',()=>toggleDone(id));
+  on('#edT',()=>{S.editText=S.editText===id?null:id;renderPanel();$('#ta')?.focus()});
+  on('#upF',()=>pick('.pdf,.docx,.doc,.pptx,.xlsx',f=>uploadFile(id,f)));
+  {const fm=pin.querySelector('#alk');if(fm)fm.onsubmit=e=>{e.preventDefault();const u=($('#alku').value||'').trim(),ti=($('#alkt').value||'').trim();if(!/^https:\/\//.test(u))return toast('链接要以 https:// 开头');queuePage(id,{links:[...(S.pages[id]?.links||[]),{url:u,title:ti}]},true)}}
+  pin.querySelectorAll('[data-rml]').forEach(b=>b.onclick=()=>{const a=[...(S.pages[id]?.links||[])];a.splice(+b.dataset.rml,1);queuePage(id,{links:a},true)});
+  on('#upV',()=>pick('video/mp4,video/webm',f=>uploadVideo(id,f)));
+  on('#rmV',()=>confirmBox('移除这个视频？视频文件会被删除。',async()=>{const v=S.pages[id]?.video;queuePage(id,{video:null});if(v)try{await S.assets.delete(v.id)}catch(e){}}));
+  on('#del',()=>askDelete(id))}
+const newId=()=>'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function addChild(id){const nid=newId();const o=Math.max(0,...kids(id).map(k=>N(k).o||0))+1;
+  S.tree.nodes[nid]={zh:'新主题',en:'New topic',p:id,o};rebuild();saveTree();S.exp.add(id);saveExp();layout(id).then(()=>{select(nid,true);S.renaming=true;renderPanel();$('#rzh')?.select()})}
+function addTop(near,at){const nid=newId();if(!S.tree)S.tree={v:1,nodes:{},edges:[]};const o=Math.max(0,...kids('').map(k=>N(k).o||0))+1;
+  /* placed by right-click: take the stage of the unit nearest to that spot, and keep the spot */
+  if(at&&S.pos){let b=null,d=Infinity;for(const id of kids('')){const p=S.pos[id];if(!p)continue;const dd=Math.abs(p.x-at.x)+Math.abs(p.y-at.y)*.3;if(dd<d){d=dd;b=id}}near=b}
+  const s=near&&N(near)?N(top(near)).s||3:3;
+  S.tree.nodes[nid]={zh:'新单元',en:'New unit',p:'',o,s};if(at)(S.tree.lay??={})[nid]=[Math.round(at.x/8)*8,Math.round(at.y/8)*8];rebuild();saveTree();$('#msg').hidden=true;layout().then(()=>{select(nid,true);S.renaming=true;renderPanel();$('#rzh')?.select()})}
+function askDelete(id){const ds=descendants(id);confirmBox(`删除“${N(id).zh}”${ds.length?`和它的 ${ds.length} 个子主题`:''}？删错了可以按 Ctrl+Z 撤销。`,()=>delNode(id))}
+function closeMenu(){document.querySelector('.menu')?.remove()}
+function popMenu(x,y,items,act){closeMenu();const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  m.innerHTML=items.map(([a,t,c])=>a==='-'?'<hr>':a==='lab'?`<div class="lab">${t}</div>`:`<button role="menuitem" data-a="${a}" class="${c||''}">${t}</button>`).join('');document.body.appendChild(m);
+  const mw=m.offsetWidth,mh=m.offsetHeight;m.style.left=Math.max(8,Math.min(innerWidth-mw-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-mh-8,y))+'px';
+  m.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;closeMenu();act(b.dataset.a)};m.querySelector('button')?.focus()}
+/* right-click: on a unit or list row → its menu; on empty space (editor) → create a unit right there */
+stage.addEventListener('contextmenu',e=>{const rw=e.target.closest('[data-row]'),n=e.target.closest('.n');
+  if(isMac&&e.ctrlKey&&e.button===0&&S.edit&&(rw||n)){e.preventDefault();toggleSel(rw?rw.dataset.row:n.dataset.id);return}
+  if(rw||n){e.preventDefault();const r={left:e.clientX,right:e.clientX+180,top:e.clientY,bottom:e.clientY};openMenu(rw?rw.dataset.row:n.dataset.id,r);return}
+  if(!S.edit||!S.tree)return;e.preventDefault();const at=gpt(e);
+  popMenu(e.clientX,e.clientY,[['new','新建单元（放在这里）'],['-'],['auto','自动排版'],['arrow','换一种箭头样式'],['col','全部收起'],['fit','显示全图']],a=>{
+    if(a==='new')addTop(null,at);else if(a==='auto')$('#autoLay').click();else if(a==='arrow'){const L=['line','curve','smooth'];S.tree.arrow=L[(L.indexOf(S.tree.arrow||'line')+1)%3];saveTree();draw(S.pos);toast('箭头样式：'+{line:'直角',curve:'圆角',smooth:'曲线'}[S.tree.arrow])}else if(a==='col')$('#colAll').click();else if(a==='fit')fit()})});
+function openMenu(id,r){closeMenu();const k=kids(id).length,E=S.edit,isTop=!N(id).p,items=[];
+  if(k)items.push(['tg',S.exp.has(id)?'收起子主题':`展开 ${k} 个子主题`]);
+  items.push(['open','打开详情']);
+  if(E){items.push(['-'],['kid','添加子主题']);if(isTop)items.push(['top','新建最外层主题']);if(S.tree.lay&&S.tree.lay[id])items.push(['rst','恢复自动位置']);items.push(['ren','改名 / 改图标'],['-'],['del',isTop?'删除这个最外层主题':'删除这个主题','danger'])}
+  const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  m.innerHTML=items.map(([a,t,c])=>a==='-'?'<hr>':`<button role="menuitem" data-a="${a}" class="${c||''}">${t}</button>`).join('');
+  document.body.appendChild(m);const mw=m.offsetWidth,mh=m.offsetHeight;m.style.left=Math.max(8,Math.min(innerWidth-mw-8,r.right-mw))+'px';m.style.top=(r.bottom+4+mh>innerHeight?Math.max(8,r.top-mh-4):r.bottom+4)+'px';
+  m.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;closeMenu();const a=b.dataset.a;
+    if(a==='tg')toggle(id);else if(a==='open')select(id);else if(a==='kid')addChild(id);else if(a==='top')addTop(id);else if(a==='ren'){select(id);S.renaming=true;renderPanel();$('#rzh')?.focus()}else if(a==='del')askDelete(id);else if(a==='rst'){delete S.tree.lay[id];saveTree();place();draw(S.pos)}};
+  m.querySelector('button')?.focus()}
+addEventListener('pointerdown',e=>{if(!e.target.closest('.menu,[data-tg]'))closeMenu()},true);
+addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+function removePre(a,id){removeEdge(a,id)}
+
+/* ---------- markdown + math ---------- */
+function md(src){const math=[];let s=String(src).replace(/\r/g,'');
+  const codes=[];s=s.replace(/```([\s\S]*?)```/g,(m,c)=>{codes.push(c);return`\u0000C${codes.length-1}\u0000`});
+  s=s.replace(/\$\$([\s\S]+?)\$\$/g,(m,t)=>{math.push([1,t]);return`\u0000M${math.length-1}\u0000`}).replace(/\\\[([\s\S]+?)\\\]/g,(m,t)=>{math.push([1,t]);return`\u0000M${math.length-1}\u0000`})
+   .replace(/\$([^\$\n]+?)\$/g,(m,t)=>{math.push([0,t]);return`\u0000M${math.length-1}\u0000`}).replace(/\\\((.+?)\\\)/g,(m,t)=>{math.push([0,t]);return`\u0000M${math.length-1}\u0000`});
+  s=esc(s);const inl=t=>t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>').replace(/`([^`]+)`/g,'<code>$1</code>');
+  const out=[];let para=[],list=null,quote=[];
+  const flush=()=>{if(para.length){out.push('<p>'+inl(para.join('<br>'))+'</p>');para=[]}if(list){out.push(`<${list.t}>${list.i.map(x=>'<li>'+inl(x)+'</li>').join('')}</${list.t}>`);list=null}if(quote.length){out.push('<blockquote>'+inl(quote.join('<br>'))+'</blockquote>');quote=[]}};
+  for(const line of s.split('\n')){let m;
+    if(!line.trim()){flush();continue}
+    if(m=line.match(/^(#{1,3})\s+(.*)/)){flush();out.push(`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`);continue}
+    if(m=line.match(/^&gt;\s?(.*)/)){if(para.length||list){const q2=quote;quote=[];flush();quote=q2}quote.push(m[1]);continue}
+    if(m=line.match(/^\s*[-*]\s+(.*)/)){if(!list||list.t!=='ul'){flush();list={t:'ul',i:[]}}list.i.push(m[1]);continue}
+    if(m=line.match(/^\s*\d+[.)]\s+(.*)/)){if(!list||list.t!=='ol'){flush();list={t:'ol',i:[]}}list.i.push(m[1]);continue}
+    if(/^\u0000C\d+\u0000$/.test(line.trim())){flush();out.push(line.trim());continue}
+    if(list||quote.length)flush();para.push(line)}
+  flush();let h=out.join('');
+  h=h.replace(/\u0000C(\d+)\u0000/g,(m,i)=>'<pre><code>'+esc(codes[+i])+'</code></pre>');
+  h=h.replace(/\u0000M(\d+)\u0000/g,(m,i)=>{const[d,t]=math[+i];return d?`<span class="mjd">\\[${esc(t)}\\]</span>`:`<span class="mj">\\(${esc(t)}\\)</span>`});
+  return{h,hasMath:math.length>0}}
+let mjP=null;
+function loadMJ(){if(mjP)return mjP;window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},startup:{typeset:false}};
+  mjP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='tex-svg.js';sc.onload=()=>MathJax.startup.promise.then(ok);sc.onerror=no;document.head.appendChild(sc)});return mjP}
+function renderDoc(el,text){const r=md(text);el.innerHTML=r.h;if(r.hasMath)loadMJ().then(()=>MathJax.typesetPromise([el])).catch(()=>{})}
+
+/* ---------- data ---------- */
+let treeTimer=null,treeChain=Promise.resolve();
+function saveTree(){histMark();if(!S.db)return;S.treeDirty=true;clearTimeout(treeTimer);treeTimer=setTimeout(()=>{S.treeDirty=false;S.treeFlying=(S.treeFlying||0)+1;const body=JSON.parse(JSON.stringify(S.tree)),pid=S.pathId;delete body.src;
+  /* the default path always uses the automatic layout; hand-placed positions belong to saved paths */
+  if(!pid)body.lay={};else{body.name=pathName(pid);body.at=Date.now()}
+  treeChain=treeChain.then(()=>S.db.doc(pid?'paths/'+pid:'map/tree').set(body)).catch(e=>toast('保存失败：'+(e.code||e.message))).finally(()=>{S.treeFlying--})},400)}
+const pageT={},pageChain={};
+function queuePage(id,patch,now){if(!S.db)return;const pg=S.pages[id]={...(S.pages[id]||{}),...patch};S.pagePending[id]=1;const st=$('#tst');if(st&&S.sel===id)st.textContent='保存中…';
+  clearTimeout(pageT[id]);pageT[id]=setTimeout(()=>{const body={text:pg.text||'',files:pg.files||[],video:pg.video||null,links:pg.links||[],updated:Date.now()};
+    pageChain[id]=(pageChain[id]||Promise.resolve()).then(()=>S.db.doc('pages/'+id).set(body)).then(()=>{const st=$('#tst');if(st&&S.sel===id)st.textContent='已保存'}).catch(e=>toast('保存失败：'+(e.code||e.message))).finally(()=>{delete S.pagePending[id]})},now?0:800);
+  if(patch.files!==undefined||patch.video!==undefined||patch.links!==undefined){renderPanel();draw(S.pos)}}
+function pick(accept,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>i.files[0]&&cb(i.files[0]);i.click()}
+const MAX=20*1048576;
+async function uploadFile(id,f){const ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!['pdf','docx','pptx','xlsx'].includes(ext))return toast(ext==='doc'?'旧版 .doc 请先另存为 .docx 再上传':'只支持 PDF、Word(.docx)、PPT、Excel');
+  const raw=ext==='pdf';if(f.size*(raw?1:1.34)>MAX)return toast('文件太大（上限约 '+(raw?'20':'15')+' MB）');
+  toast('正在上传 '+f.name+' …',0);
+  try{let r;if(raw)r=await S.assets.upload(f,{type:'application/pdf'});else{const b64=await toB64(f);r=await S.assets.upload(new Blob([b64],{type:'text/plain'}),{type:'text/plain'})}
+    const files=[...(S.pages[id]?.files||[]),{id:r.id,name:f.name,size:f.size,enc:raw?'raw':'b64'}];queuePage(id,{files},true);toast('已上传')}
+  catch(e){toast('上传失败：'+(e.code||e.message))}}
+async function uploadVideo(id,f){const t=f.type==='video/webm'?'video/webm':'video/mp4';if(f.size>MAX)return toast('视频需在 20 MB 以内');toast('正在上传视频…',0);
+  try{const old=S.pages[id]?.video;const r=await S.assets.upload(f,{type:t});queuePage(id,{video:{id:r.id,name:f.name}},true);toast('视频已上传');if(old)S.assets.delete(old.id).catch(()=>{})}catch(e){toast('上传失败：'+(e.code||e.message))}}
+function toB64(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)})}
+async function download(id,i,btn){const f=(S.pages[id]?.files||[])[i];if(!f)return;btn.disabled=true;const lbl=btn.textContent;btn.textContent='准备中…';
+  try{const resp=await fetch(encodeURI(f.url));if(!resp.ok)throw{message:'文件找不到了'};let data;
+    if(f.enc==='b64'){const t=await resp.text();const bin=atob(t.trim());const u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);data=new Blob([u])}else data=await resp.blob();
+    if(S.dl){await S.dl.save({filename:f.name,data})}else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=f.name;a.click()}}
+  catch(e){if(e.code!=='declined')toast('下载失败：'+(e.code||e.message))}finally{btn.disabled=false;btn.textContent=lbl}}
+function removeFile(id,i){const f=(S.pages[id]?.files||[])[i];if(!f)return;confirmBox(`删除附件“${f.name}”？`,async()=>{const files=(S.pages[id].files||[]).filter((_,k)=>k!==i);queuePage(id,{files},true);try{await S.assets.delete(f.id)}catch(e){}})}
+/* deleting a unit keeps its notes, files and video in storage: other paths share them by id, and Ctrl+Z brings the unit back with them */
+function delNode(id){const parent=N(id).p;delMany([id]);select(parent&&N(parent)?parent:null)}
+function promptBox(text,def,ok){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div role="dialog" aria-modal="true"><p></p><input maxlength="40" aria-label="名字"><div class="row"><button class="btn" data-a="0">取消</button><button class="btn pri" data-a="1">保存</button></div></div>`;
+  m.querySelector('p').textContent=text;const inp=m.querySelector('input');inp.value=def||'';const done=y=>{const v=inp.value.trim();if(y&&!v){inp.focus();return}m.remove();if(y)ok(v)};
+  m.onclick=e=>{const a=e.target.closest('[data-a]');if(a)done(a.dataset.a==='1');else if(e.target===m)done(false)};inp.onkeydown=e=>{if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};document.body.appendChild(m);inp.select()}
+/* ---------- paths: named copies of the map (structure, prerequisites, positions). notes, files, videos and done-checks are shared by id ---------- */
+S.paths={};S.pathId='';
+/* the default path is a saved path chosen in map/config {def}; map/tree is kept as the original automatic map (backup) */
+function pathName(pid=S.pathId){return pid?((S.paths[pid]||{}).name||'未命名路径')+(pid===S.defPid?'（默认）':''):(S.defPid?'原默认路径（备份）':'默认路径')}
+const homePath=()=>S.defPid&&S.paths[S.defPid]?S.defPid:''
+function showPathName(){const el=$('#pname');if(el)el.textContent=S.pathId?'· '+pathName():''}
+function flushTree(){if(S.treeDirty&&S.tree){clearTimeout(treeTimer);S.treeDirty=false;const body=JSON.parse(JSON.stringify(S.tree)),pid=S.pathId;delete body.src;if(!pid)body.lay={};else{body.name=pathName(pid);body.at=Date.now()}
+  S.treeFlying=(S.treeFlying||0)+1;treeChain=treeChain.then(()=>S.db.doc(pid?'paths/'+pid:'map/tree').set(body)).catch(e=>toast('保存失败：'+(e.code||e.message))).finally(()=>{S.treeFlying--})}return treeChain}
+function nextName(){let i=1;const have=new Set(Object.values(S.paths).map(p=>p.name));while(have.has('我的路径 '+i))i++;return'我的路径 '+i}
+async function makePath(name,tree,lay){await flushTree();const pid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const body={name,at:Date.now(),v:tree.v||5,nodes:JSON.parse(JSON.stringify(tree.nodes)),edges:JSON.parse(JSON.stringify(tree.edges||[])),lay:lay?JSON.parse(JSON.stringify(lay)):{}};
+  S.pathMaking=true;S.paths[pid]={name,at:body.at};try{await S.db.doc('paths/'+pid).set(body);openPath(pid);return pid}catch(e){delete S.paths[pid];toast('保存失败：'+(e.code||e.message))}finally{S.pathMaking=false}}
+function savePath(){if(!S.tree)return;
+  if(S.pathId){S.treeDirty=true;flushTree().then(()=>toast(`已保存路径“${pathName()}”`));return}
+  promptBox('给这条路径起个名字。保存后，可以从左上角 ⋯ → 路径 再打开它。',nextName(),async n=>{const pid=await makePath(n,S.tree,S.tree.lay);if(pid)toast(`已保存路径“${n}”。以后从左上角 ⋯ → 路径 打开`,4500)})}
+function saveAs(){if(!S.tree)return;promptBox('另存为新路径，名字：',nextName(),async n=>{const pid=await makePath(n,S.tree,S.tree.lay);if(pid)toast(`已另存为路径“${n}”`)})}
+function newPath(){promptBox('新建路径的名字（从默认路径复制，按自动排版）：',nextName(),async n=>{try{await flushTree();const sn=await S.db.doc(homePath()?'paths/'+homePath():'map/tree').get();const d=sn.exists&&sn.data();if(!d||!d.nodes)throw new Error('默认路径是空的');
+  const pid=await makePath(n,{v:d.v,nodes:d.nodes,edges:d.edges||[]},{});if(pid)toast(`已新建路径“${n}”`)}catch(e){toast('新建失败：'+(e.code||e.message))}})}
+function pathMenu(){const b=$('#more').getBoundingClientRect(),ids=Object.keys(S.paths).sort((a,c)=>S.paths[a].at-S.paths[c].at);
+  const hp=homePath(),it=[['lab','路径'],...(hp?[['go:'+hp,esc(pathName(hp))+(hp===S.pathId?' ✓':''),hp===S.pathId?'cur':'']]:[]),['go:',esc(pathName(''))+'（自动排版）'+(S.pathId?'':' ✓'),S.pathId?'':'cur'],...ids.filter(p=>p!==hp).map(p=>['go:'+p,esc(S.paths[p].name)+(p===S.pathId?' ✓':''),p===S.pathId?'cur':''])];
+  const av=(S.tree&&S.tree.arrow)||'line';if(S.edit)it.push(['-'],['lab','箭头样式'],...[['line','直角'],['curve','圆角'],['smooth','曲线']].map(([k,t])=>['ar:'+k,t+(av===k?' ✓':''),av===k?'cur':'']));
+  if(S.edit){it.push(['-'],['new','新建路径…'],['saveas','另存为…']);if(S.pathId)it.push(['ren','重命名这条路径…'],['del','删除这条路径…','danger'])}
+  popMenu(b.left,b.bottom+4,it,a=>{if(a.startsWith('ar:')){if(S.tree){S.tree.arrow=a.slice(3);saveTree();draw(S.pos)}return}if(a.startsWith('go:')){const p=a.slice(3);if(p!==S.pathId){openPath(p);toast(`已打开“${pathName(p)}”`)}}
+    else if(a==='new')newPath();else if(a==='saveas')saveAs();
+    else if(a==='ren')promptBox('路径的新名字：',pathName(),n=>{S.paths[S.pathId].name=n;showPathName();S.treeDirty=true;flushTree().then(()=>toast(`已改名为“${n}”`))});
+    else if(a==='del'){const p=S.pathId,nm=pathName();confirmBox(`删除路径“${nm}”？讲义、附件和完成记录不受影响（所有路径共用）。`,()=>{openPath('');S.db.doc('paths/'+p).delete().then(()=>toast(`已删除路径“${nm}”`)).catch(e=>toast('删除失败：'+(e.code||e.message)))})}})}
+$('#more').onclick=e=>{e.stopPropagation();document.querySelector('.menu')?closeMenu():pathMenu()};
+$('#saveP').onclick=()=>savePath();
+function confirmBox(text,ok){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div role="dialog" aria-modal="true"><p></p><div class="row"><button class="btn" data-a="0">取消</button><button class="btn pri" data-a="1">确定</button></div></div>`;m.querySelector('p').textContent=text;
+  m.onclick=e=>{const a=e.target.closest('[data-a]');if(a||e.target===m){m.remove();if(a&&a.dataset.a==='1')ok()}};document.body.appendChild(m);m.querySelector('[data-a="1"]').focus()}
+let toastT;function toast(t,ms=2600){let el=$('.toast:not(#busy)');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;clearTimeout(toastT);if(ms)toastT=setTimeout(()=>el.remove(),ms)}
+$('#addTop').onclick=()=>addTop();
+$('#autoLay').onclick=()=>confirmBox('清除所有手动拖动的位置，恢复自动排版？',()=>{S.tree.lay={};S.tree.rt={};S._rt=null;saveTree();place();draw(S.pos)});
+
+/* ---------- boot ---------- */
+setLang(S.lang);
+function msg(t){const m=$('#msg');m.hidden=!t;m.textContent=t||''}
+const loadJs=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+/* layout runs in a background worker so the page never freezes; falls back to the main thread if workers are unavailable */
+const elkReady=loadJs('elk-api.js').then(async()=>{try{const w=new ELK({workerUrl:'elk-worker.min.js'});await Promise.race([w.layout({id:'t',children:[{id:'a',width:1,height:1}],edges:[]}),new Promise((_,no)=>setTimeout(()=>no('timeout'),8000))]);elk=w}catch(e){delete window.ELK;await loadJs('elk.bundled.js');elk=new ELK()}}).catch(()=>msg('排版组件没有载入，请刷新页面。'));
+(async()=>{
+  const C=window.mapData;if(!C||!C.use){msg('页面没有载入完整，请刷新。');return}
+  const[db,user]=await Promise.all([C.use('db'),C.use('user')]);
+  if(!db){msg('无法载入数据。请登录 Claude 后再打开。');return}
+  S.db=db;S.edit=!!(user&&await user.canEdit().catch(()=>false));
+  (async()=>{try{const uid=user&&await user.id();if(!uid)return;S.doneDoc=db.doc('data/users/'+uid+'/progress');let firstD=true;
+    S.doneDoc.onSnapshot(sn=>{if(sn.metadata?.fromCache)return;const d=sn.exists&&sn.data();
+      if(firstD){firstD=false;if(!d||!Array.isArray(d.done)){if(S.done.size)saveDone();return}for(const x of d.done)S.done.add(x);if(d.done.length!==S.done.size)saveDone()}
+      else if(d&&Array.isArray(d.done))S.done=new Set(d.done);lsSet('mm-done',[...S.done]);if(S.pos&&S.vis)draw(S.pos);renderPanel()},()=>{})}catch(e){}})();
+  if(S.edit){[S.assets,S.dl]=await Promise.all([C.use('assets'),C.use('downloads')]);$('#addTop').hidden=false;$('#autoLay').hidden=false;$('#saveP').hidden=false}else S.dl=await C.use('downloads');
+  let timer=setTimeout(()=>msg('暂时连不上数据，稍后再试。'),10000),first=true;
+  await Promise.all([elkReady,document.fonts?.ready]);
+  const onTree=(src)=>snap=>{if(src!==S.treeSrc)return;if(!snap.metadata.fromCache){clearTimeout(timer)}
+    if(S.treeDirty||S.treeFlying)return;const d=snap.data();
+    if(src!=='map/tree'&&(!snap.exists||!d||!d.nodes)){if(!snap.metadata.fromCache&&!S.pathMaking){toast('这条路径已经不在了，回到默认路径');openPath(homePath()===S.pathId?'':homePath())}return}
+    if(!snap.exists||!d||!d.nodes){if(!snap.metadata.fromCache){clearTimeout(timer);if(S.edit&&!S.seeded){S.seeded=true;msg('正在写入初始大纲…');fetch('tree.json').then(r=>r.json()).then(t=>db.doc('map/tree').set(t)).catch(()=>msg('初始大纲写入失败。点右上角“新主题”手动开始。'))}else msg(S.edit?'地图还是空的。点右上角“新主题”开始。':'地图还是空的。')}return}
+    msg('');let lay={};if(d.lay&&typeof d.lay==='object')for(const[k,v]of Object.entries(d.lay))if(Array.isArray(v)&&isFinite(v[0])&&isFinite(v[1]))lay[k]=[+v[0],+v[1]];
+    /* snapshot data is read-only: work on a private copy, otherwise every change to nodes is silently lost */
+    /* once: positions placed by hand on the default map before paths existed are kept as a saved path */
+    if(src==='map/tree'&&S.edit&&!snap.metadata.fromCache&&Object.keys(lay).length&&!Object.keys(S.paths).length&&!S.layMig&&!lsGet('mm-laymig',0)){S.layMig=1;
+      const pid='p'+Date.now().toString(36)+'my',body={name:'我的排版',at:Date.now(),v:d.v||5,nodes:JSON.parse(JSON.stringify(d.nodes)),edges:JSON.parse(JSON.stringify(d.edges||[])),lay:JSON.parse(JSON.stringify(lay))};
+      db.doc('paths/'+pid).set(body).then(()=>{lsSet('mm-laymig',1);toast('你之前手动摆好的位置已存为路径“我的排版”，在左上角 ⋯ → 路径 里打开。',6000)}).catch(()=>{S.layMig=0})}
+    /* default path: keep positions dragged in this visit (not saved) so an echo of our own save does not undo them */
+    if(src==='map/tree'){lay=S.tree&&S.tree.src===src?S.tree.lay||{}:{}}
+    /* an echo of what we already show (e.g. our own save coming back): nothing to redo, so nothing on screen moves */
+    if(S.tree&&S.tree.src===src&&!first){const same=(x,y)=>JSON.stringify(x??null)===JSON.stringify(y??null);
+      if(same(S.tree.nodes,d.nodes)&&same(S.tree.edges,(d.edges||[]))&&(src==='map/tree'||same(S.tree.lay,lay))&&(S.tree.arrow||'line')===(d.arrow||'line')&&(S.tree.v||1)===(d.v||1))return}
+    S.hist.base=null;S.msel.clear();S.tree={src,rt:d.rt&&typeof d.rt==='object'?JSON.parse(JSON.stringify(d.rt)):{},arrow:['curve','smooth'].includes(d.arrow)?d.arrow:'line',v:d.v||1,nodes:JSON.parse(JSON.stringify(d.nodes)),edges:(()=>{/* edgesAdd: extra arrows written straight into storage; folded into edges here and saved as one list next time */
+      const seen=new Set(),out=[];for(const e of [...(Array.isArray(d.edges)?d.edges:[]),...(Array.isArray(d.edgesAdd)?d.edgesAdd:[])]){if(!Array.isArray(e)||e.length!==2)continue;const k=e[0]+'>'+e[1];if(seen.has(k))continue;seen.add(k);out.push([e[0],e[1]])}return out})(),lay};
+    if(Array.isArray(d.edgesAdd)&&d.edgesAdd.length&&S.edit&&!snap.metadata.fromCache)saveTree();
+    if(S.tree.v<2){S.tree.edges=S.tree.edges.filter(([a,b])=>!(a==='qu-graph'&&b==='fn-polygraph'));if(S.tree.nodes.logic)S.tree.nodes.logic.s=2;if(S.tree.nodes.ntheory)S.tree.nodes.ntheory.s=5;S.tree.v=2;if(S.edit&&!snap.metadata.fromCache)saveTree()}
+    if(S.tree.v<3){S.tree.edges=reduceEdges(S.tree.edges).keep;S.tree.v=3;if(S.edit&&!snap.metadata.fromCache)saveTree()}
+    if(S.tree.v<5){/* redo the node changes that earlier versions could not save */if(S.tree.nodes.logic&&!S.tree.nodes.logic.p)S.tree.nodes.logic.s=2;if(S.tree.nodes.ntheory&&!S.tree.nodes.ntheory.p)S.tree.nodes.ntheory.s=5;S.tree.v=Math.min(S.tree.v,4)}
+    if(S.tree.v<5){/* Ethan: all primary-school units become one unit, 数与运算 */const T=S.tree.nodes,el=Object.keys(T).filter(k=>!T[k].p&&T[k].s===1);
+      if(el.length&&!T.numops){T.numops={zh:'数与运算',en:'Numbers & Operations',p:'',o:0,s:1,ic:'123'};for(const k of el){T[k].p='numops';delete T[k].s;if(S.tree.lay)delete S.tree.lay[k]}}
+      S.tree.v=5;rebuild();if(S.edit&&!snap.metadata.fromCache)saveTree()}
+    rebuild();histReset();
+    const h=decodeURIComponent(location.hash.slice(1));layout(S.sel||undefined).then(async()=>{if(first&&h&&N(h)){await reveal(h);select(h,true)}else if(S.sel&&!N(S.sel))select(null);else renderPanel();first=false})};
+  const onTreeErr=e=>{clearTimeout(timer);msg('数据连接中断了，请刷新页面。')};
+  let unsubTree=null;
+  window.openPath=pid=>{flushTree();if(pid&&!S.paths[pid])pid='';S.pathId=pid;lsSet('mm-path2',pid);S.treeSrc=pid?'paths/'+pid:'map/tree';if(S.tree)S.tree.src=null;S._rt=null;
+    try{unsubTree&&unsubTree()}catch(e){}unsubTree=db.doc(S.treeSrc).onSnapshot(onTree(S.treeSrc),onTreeErr);showPathName()};
+  /* the list of saved paths */
+  let pathsOk;const pathsReady=new Promise(r=>pathsOk=r);
+  db.collection('paths').onSnapshot(snap=>{const P={};for(const d of snap.docs){const v=d.data()||{};if(v.nodes)P[d.id]={name:typeof v.name==='string'&&v.name?v.name:'未命名路径',at:+v.at||0}}
+    for(const k in S.paths)if(!P[k]&&S.pathMaking)P[k]=S.paths[k];S.paths=P;
+    if(S.pathId&&!P[S.pathId]&&!snap.metadata?.fromCache){toast('这条路径已被删除，回到默认路径');openPath(homePath()===S.pathId?'':homePath())}showPathName();pathsOk()},()=>pathsOk());
+  await Promise.race([pathsReady,new Promise(r=>setTimeout(r,3000))]);
+  try{const c=await Promise.race([db.doc('map/config').get(),new Promise(r=>setTimeout(()=>r(null),3000))]);const v=c&&c.exists&&c.data();S.defPid=v&&typeof v.def==='string'?v.def:''}catch(e){S.defPid=''}
+  {const sv=lsGet('mm-path2',null);openPath(sv==null?homePath():sv)}
+  db.collection('pages').onSnapshot(snap=>{let ch=false;for(const d of snap.docs){if(S.pagePending[d.id])continue;const v=d.data()||{};const cur=JSON.stringify(S.pages[d.id]||null),nv={text:typeof v.text==='string'?v.text:'',files:Array.isArray(v.files)?v.files:[],video:v.video&&typeof v.video.id==='string'?v.video:null,links:Array.isArray(v.links)?v.links.filter(x=>x&&typeof x.url==='string'&&(x.pending||/^(https:\/\/|lessons\/)/.test(x.url))):[]};
+      if(cur!==JSON.stringify(nv)){S.pages[d.id]=nv;ch=true;if(d.id===S.sel&&S.editText!==d.id)renderPanel()}}
+    if(ch&&S.vis)draw(S.pos)},()=>{});
+})();
+addEventListener('resize',()=>{if(!S.laid)return;applyView()});
+}
+</script>
+</body>
+</html>
