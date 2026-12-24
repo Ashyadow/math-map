@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>5.2 行列式的性质 · 理论篇</title>
+<link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
+<style>
+  @font-face { font-family: "SC"; src: url(fonts/NotoSansSC-Regular.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: "SC"; src: url(fonts/NotoSansSC-Medium.woff2) format("woff2"); font-weight: 500; }
+  @font-face { font-family: "SC"; src: url(fonts/NotoSansSC-Bold.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "SC"; src: url(fonts/NotoSansSC-Black.woff2) format("woff2"); font-weight: 900; }
+  html, body { margin: 0; background: #0E141B; overflow: hidden; }
+  #wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 1920px; height: 1080px; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; }
+  .lay { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .t { position: absolute; font-family: "SC", sans-serif; color: #F2F4F5; white-space: nowrap; }
+  .katex { font-size: 1em; }
+  .sub { position: absolute; left: 0; width: 1920px; text-align: center; top: 958px; font: 500 46px "SC"; color: #fff;
+         -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cbg"></canvas><canvas id="c"></canvas><div id="dom" class="lay"></div><canvas id="c2"></canvas><canvas id="cfr"></canvas><div id="dom2" class="lay"></div></div>
+<script type="module" src="./preview.js"></script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
