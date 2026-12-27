@@ -1,7 +1,7 @@
 import { DUR, SHOTS, UNIT, BEAT, CONTENT_END } from './timeline.js';
 import { BEATMAP } from './beatmap.js';
 import { seg, lerp, clamp, ease, glide, stageSize, setupCanvas, camera3d, loadFonts } from './motion.js';
-import katex from './node_modules/katex/dist/katex.mjs';
+import katex from '../_shared/katex/katex.mjs';
 
 const { W, H } = stageSize();
 const S = W / 1920;

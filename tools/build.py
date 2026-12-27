@@ -27,12 +27,22 @@ for k, p in rows('pages.jsonl').items():
     for l in p.get('links') or []:
         m = re.match(r'(\d+\.\d+)\s', l['title'])
         if 'claude.ai/' in l['url'] and m:
-            n = m[1]; t = l['title'].replace('（预览）', '')
+            n = ('calc-' if k.startswith('cbk') else '') + m[1]; t = l['title'].replace('（预览）', '')
             if os.path.isdir(f'{lessons}/{n}'):
                 shutil.copytree(f'{lessons}/{n}', f'{out}/lessons/{n}', dirs_exist_ok=True); links.append({'title': t, 'url': f'lessons/{n}/index.html'})
             else: links.append({'title': t, 'url': '', 'pending': 1}); miss.append(t)
         else: links.append(l)
     pages[k] = {'text': p.get('text') or '', 'files': files, 'video': v, 'links': links}
+# 微积分经验书：lessons/calc-<技能>.<序号>/ 有动画页就自动挂上，不用先在导图上加链接
+nodes = rows('paths.jsonl')[CFG['def']]['nodes']
+for k, v in sorted(nodes.items()):
+    if not k.startswith('cbk'): continue
+    n = f"{nodes[v['p']]['o']}.{v['o']}"; u = f'lessons/calc-{n}/index.html'
+    p = pages.setdefault(k, {'text': '', 'files': [], 'video': None, 'links': []})
+    if os.path.exists(f'{lessons}/calc-{n}/index.html') and not any(l['url'] == u for l in p['links']):
+        shutil.copytree(f'{lessons}/calc-{n}', f'{out}/lessons/calc-{n}', dirs_exist_ok=True)
+        p['links'].insert(0, {'title': f"{n} {v['zh']} · 理论篇", 'url': u})
+if os.path.isdir(f'{lessons}/_shared'): shutil.copytree(f'{lessons}/_shared', f'{out}/lessons/_shared', dirs_exist_ok=True)
 data = {'map': {'config': CFG, **rows('tree.jsonl')}, 'paths': rows('paths.jsonl'), 'pages': pages}
 json.dump(data, open(out + '/data.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 h = open(f'{raw}/index.html', encoding='utf8').read()
