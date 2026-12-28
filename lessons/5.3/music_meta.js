@@ -1,1 +1,1 @@
-export const MUSIC_DUR = 253.6455;
+export const MUSIC_DUR = 270.6623;

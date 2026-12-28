@@ -38,8 +38,8 @@ window.__recSub = () => RECSUB;
 // ── 二次元彩色漫画 · 配色参考“轻链”的色调（宝蓝偏紫、冰蓝、银白、灰蓝、金色点缀；只借颜色）
 const C = {
   paper: '#ECF0F7', panel: '#FBFCFF', ink: '#1B2A78', ink2: '#56679C', tone: '#3D5AC2', mid: '#4A68CF', midL: '#C9D6F3', line: '#8EA3E0', trim: '#C9A24E',
-  cyan: '#7CC6EE', gold: '#E8C468', violet: '#A58BEA', orange: '#3B62E0', red: '#E5534B', green: '#4CC2A4',
-  cyanD: '#2479BD', goldD: '#9C7618', greenD: '#1F8E73', orangeD: '#3B62E0', violetD: '#7A4FD6', redD: '#C93A33',
+  cyan: '#7CC6EE', gold: '#E8C468', violet: '#A58BEA', orange: '#2575C4', red: '#A58BEA', green: '#4CC2A4',
+  cyanD: '#2575C4', goldD: '#9C7618', greenD: '#1F8E73', orangeD: '#2575C4', violetD: '#6F4BC8', redD: '#6F4BC8',
 };
 // ── DOM 文字：每帧按 key 复用节点
 const doms = { 1: document.getElementById('dom'), 2: document.getElementById('dom2') };
@@ -313,6 +313,7 @@ function land(k, key, cls, src, texes, k0, o = {}) {
   if (!o.silent) cue(`${key}~${cls}`, 'tick', u >= 1 && k < Q(k0) + 0.3);
   if (!S.length || !(u > 0 && u < 1)) return;
   const e = ease.inOutCubic(u), n = Math.max(T.length, S.length), s0 = o.size ?? 46;
+  const late = T.length === 1 && S.length > 1 && Array.isArray(o.fromTex) && o.fromTex.some(f => f !== texes);   // 几个数算成一个：各自保持原样靠拢，碰到一起才变成结果
   // 放一个飞行节点：先按当前字号放一次量出“节点中心 → 字形中心”的偏移，再按字形中心放到位
   const fly = (kk, tx, size, color, a, gx, gy) => {
     const html = '$' + hc('fly', tx) + '$', n1 = put(kk, html, { x: 0, y: 0, size, color, anchor: 'c', layer: 1 }); if (!n1) return null;
@@ -324,20 +325,64 @@ function land(k, key, cls, src, texes, k0, o = {}) {
   for (let i = 0; i < n; i++) {
     const t = T[i < T.length ? i : 0], p = S[i % S.length], tx = Array.isArray(texes) ? texes[i % texes.length] : texes;
     const ft = o.fromTex ? (Array.isArray(o.fromTex) ? o.fromTex[i % o.fromTex.length] : o.fromTex) : tx;   // 起飞时的样子（默认就是目标的字）
-    const kk = `${key}~${cls}${i}`, toC = glyphColor(t.el), fromC = o.from ?? o.color ?? toC;
+    const kk = `${key}~${cls}${i}`, CM = /color/, toC = CM.test(tx) ? getComputedStyle(t.el).color : glyphColor(t.el), fromC = CM.test(ft) ? toC : o.froms?.[i % S.length] ?? o.from ?? o.color ?? toC;   // 式子里自带颜色的部分按自己的颜色，其余用底色
     const m0 = fly(kk, tx, s0, fromC); if (!m0) continue;
     const R = pxOf(m0.g) / s0, sz = lerp(s0, pxOf(t.el) / R, e);            // 目标格子的真实字号
     const fm = ft !== tx ? fly(kk + 'f', ft, sz, fromC) : null;
     const srcOff = (fm || fly(kk, tx, sz, fromC)).off;
     const gsx = p.node ? p[0] + srcOff[0] : p[0], gsy = p.node ? p[1] + srcOff[1] : p[1];   // 起点字形中心
-    const gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 34) * Math.sin(Math.PI * e);
+    // 直线飞（Ethan 2026-12-26）；路上有字挡着时才用 o.via = [[x1,y1],[x2,y2]] 绕过去（三次贝塞尔）
+    let gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 0) * Math.sin(Math.PI * e);
+    if (o.via) { const [c1, c2] = o.via, f = 1 - e; gx = f * f * f * gsx + 3 * f * f * e * c1[0] + 3 * f * e * e * c2[0] + e * e * e * t.x; gy = f * f * f * gsy + 3 * f * f * e * c1[1] + 3 * f * e * e * c2[1] + e * e * e * t.y; }
     const ma = i >= T.length ? 1 - seg(e, 0.55, 0.92) : 1;           // 合并：多出来的几份快到时淡掉，只留一份落地，不糊成一团
     // 起飞时是源头的字，飞到最高点附近很快换成目标的字（换的那一下很短，还带一点放大，不会半透明糊着）
     const mi = fm ? ease.outCubic(seg(e, 0.4, 0.55)) : 1, mo = fm ? 1 - seg(e, 0.35, 0.5) : 0;
     const col = mixC(fromC, toC, e);
+    if (late && fm) {
+      fly(kk + 'f', ft, sz, fromC, 1 - seg(e, 0.62, 0.88), gx, gy);
+      if (i === 0) { const w = ease.outCubic(seg(e, 0.76, 0.98)); fly(kk, tx, sz * lerp(0.7, 1, w), toC, w, t.x, t.y); } else hide(kk);
+      continue;
+    }
+    if (late) { fly(kk, tx, sz, fromC, 1 - seg(e, 0.62, 0.88), gx, gy); if (i === 0) { const w = ease.outCubic(seg(e, 0.76, 0.98)); fly(kk + 'r', tx, sz * lerp(0.7, 1, w), toC, w, t.x, t.y); } continue; }
     fly(kk, tx, fm ? sz * lerp(0.7, 1, mi) : sz, col, ma * mi, gx, gy);
     if (fm) fly(kk + 'f', ft, sz * lerp(1, 0.8, seg(e, 0.35, 0.5)), col, ma * mo, gx, gy);
   }
+}
+/** 先移过去、再原地合并：src 那一块（格子类名）整块平移到 dst 那一块的位置（TG 起），停一下，再在原地变成 dst（T 落地）。
+ *  map: [[目标格子, 源格子|[源格子…], 目标tex, [起飞tex…], arc]…]；br / ops：dst 的第 i 个括号 / 运算符来自 src 的第几个（-1 = 淡入）。
+ *  要在 dst 那一行 put 之后调用；括号滑着收窄，不闪。 */
+function fold(k, o) {
+  const dG = 3.2, { key, src, dst, size, TG, T, map } = o;
+  GAP(TG, 0, dG + 0.4 + FD);
+  const tg = Q(TG), t1 = Q(T), tm = Math.max(t1 - FD, tg + 0.1), ge = Math.min(tg + dG, tm), D = slots(...dst)[0], S = slots(...src)[0];
+  if (S) S.el.style.opacity = '';
+  if (!D || !S) { hide(key); return; }
+  if (Math.abs(S.y - D.y) < 12 && k > tg && k < ge) { const w = (k - tg) / (ge - tg); S.el.style.opacity = 1 - 0.8 * ease.outCubic(seg(w, 0, 0.25)) * (1 - seg(w, 0.7, 1)); }   // 往右移时从原式上面经过：原式先变淡，不糊在一起
+  if (window.__foldlog) window.__foldlog[CURSHOT + ' ' + key] = [tg, ge, tm, t1];
+  const leaf = (el, sel, cl) => [...el.querySelectorAll(sel)].filter(x => { for (let p = x; p && p !== el; p = p.parentElement) if (cl.some(c => p.classList.contains('s-' + c))) return false; return true; });
+  const BR = '.mopen,.mclose', OP = '.mbin,.mrel', dc = map.map(m => m[0]), sc = [...new Set(map.flatMap(m => m[1]))];
+  const db = leaf(D.el, BR, dc), dop = leaf(D.el, OP, dc);
+  [...db, ...dop].forEach(e => { e.style.position = e.style.left = e.style.top = e.style.opacity = ''; });
+  D.el.style.visibility = k < tm ? 'hidden' : 'visible';
+  if (k >= tg && k < t1) {
+    const html = '$' + hc('reg', o.tex) + '$', at = (x, y) => put(key, html, { x, y, size, color: o.color ?? C.ink });
+    at(600, 500); const r = slots(key, 'reg')[0], ox = r.x - r.w / 2 - 600, oy = r.y - 500, u = ease.inOutCubic(seg(k, tg, ge));
+    at(lerp(S.x - S.w / 2, D.x - D.w / 2, u) - ox, lerp(S.y, D.y, u) - oy);
+    cue(key + '-g', 'whoosh', k < tg + 0.3);
+    const R = slots(key, 'reg')[0].el, sb = leaf(R, BR, sc), sop = leaf(R, OP, sc), on = k >= tm, v = seg(k, tm, t1), e = ease.inOutCubic(v);
+    const bm = o.br || (sb.length === db.length ? db.map((_, i) => i) : db.map(() => -1)), om = o.ops || (sop.length === dop.length ? dop.map((_, i) => i) : dop.map(() => -1));
+    if (o.br && o.br.length !== db.length || o.ops && o.ops.length !== dop.length) console.log('FOLD?', key, db.length, dop.length, sb.length, sop.length);
+    [[sb, db, bm], [sop, dop, om]].forEach(([s, d, m]) => {
+      if (on) d.forEach((el, i) => {
+        if (m[i] < 0) { el.style.opacity = seg(v, 0.45, 0.8); return; }
+        const p = toStage(s[m[i]].getBoundingClientRect()), q = toStage(el.getBoundingClientRect());
+        el.style.position = 'relative'; el.style.left = (p[0] - q[0]) * (1 - e) + 'px'; el.style.top = (p[1] - q[1]) * (1 - e) + 'px';
+      });
+      s.forEach((el, i) => { el.style.opacity = !on ? '' : m.includes(i) ? 0 : 1 - seg(v, 0, 0.25); });
+    });
+    sc.forEach(c => slots(key, c).forEach(t => { t.el.style.opacity = on ? 0 : ''; }));
+  } else hide(key);
+  map.forEach(([c, s, tx, ft, arc], n) => land(k, dst[0], c, (Array.isArray(s) ? s : [s]).map(q => sp(key, q)), tx, T, { froms: (Array.isArray(s) ? s : [s]).map(q => { const z = slots(key, q)[0]; return z ? glyphColor(z.el) : undefined; }), d: FD, size, arc: arc ?? 0, fromTex: ft, silent: n > 0 }));
 }
 /** 容器（括号、等号、“x =”）跟着飞行一起淡入，不先空着等内容 */
 function boxIn(key, cls, k, t0, t1) {
@@ -555,7 +600,7 @@ function boxOf(key) { const n = nodes.get(key); if (!n || !used.has(key)) return
 /** 术语标签：中文 + 英文两行 */
 function term(key, zh, en, x, y, a, anchor = 'l', size = 40) {
   put(key, TM(zh), { x, y, size, weight: 900, color: C.ink, a, anchor });
-  if (en) put(key + 'e', TM(en), { x, y: y + size * 0.95, size: size * 0.62, weight: 700, color: C.ink2, a, anchor });
+  if (en) put(key + 'e', TM(en), { x: anchor === 'l' ? x + size * zh.length + 20 : x, y: anchor === 'l' ? y + 2 : y + size * 0.95, size: size * 0.66, weight: 700, color: C.ink2, a, anchor });   // 中英文同一行
 }
 
 /** 交换：两行（方程和矩阵）沿弧线互换位置；kk 是本步内的慢单位 */
@@ -593,7 +638,53 @@ function scaleAnim(key, kk, st, op, ys, fast) {
 const tapOf = (op, j, fast) => op.t === 'scale' ? SCS(fast).tap(j) : op.t === 'add' ? tapB(j, fast) : 3;
 const OPN = { swap: ['交换', 'interchange'], scale: ['倍乘', 'scaling'], add: ['倍加', 'replacement'] };
 // ════════════════════════════════════════════════════════════════
-// 4.1 矩阵运算 —— 主线：S（推一下）和 R（转 90°），整集都在这两个矩阵上讲
+// 式子一行一行写：整块移到新的一行 → 原地合并 → 出结果（2026-12-26 从技能 2 搬来）
+const sp = (key, cls) => { const s = slots(key, cls)[0]; return s ? [s.x, s.y] : null; };
+const eqA = (k, tg) => k < Q(tg) ? 0 : Math.max(0.002, ease.outCubic(seg(k, Q(tg) + 2.4, Q(tg) + 3.1)));   // 式子移到位时，等号才出现
+/** 一行式子分成几块：默认直接出现；fly = 数字从源头飞来，括号跟着浮出来；tg = 等 fold 把式子移到位 */
+function row(k, key, parts, o) {
+  const st = Math.min(...parts.map(p => p.tg != null ? Q(p.tg) : p.fly ? Q(p.T) - FD : Q(p.T)));
+  parts.forEach(p => Q(p.T));
+  if (k < st) return;
+  put(key, '$' + parts.map((p, i) => hc('gg' + i, p.tx)).join('') + '$', { size: 48, color: C.ink, ...o, a: o.a ?? 1 });
+  parts.forEach((p, i) => { const a = p.tg != null ? (i ? eqA(k, p.tg) : A(k, p.tg)) : p.fly ? ease.inOutSine(seg(k, Q(p.T) - 2, Q(p.T) - 0.2)) : ease.outCubic(seg(k, Q(p.T), Q(p.T) + 0.4)); slots(key, 'gg' + i).forEach(t => { t.el.style.opacity = a; }); });
+}
+/** 一批数字从 [源节点, 源格子] 慢慢移到目标格子；颜色不变；[目标格, 源节点(或 [节点,格子] 列表), 源格, 字, 起飞字] */
+function flyN(k, dst, T, list, o = {}) {
+  list.forEach(([dc, sk, sc, tx, ft], n) => {
+    const src = Array.isArray(sk) ? sk.map(([a, b]) => sp(a, b)) : sp(sk, sc);
+    land(k, dst, dc, src, tx, T, { d: FD, size: 48, arc: 0, ...o, fromTex: ft, silent: n > 0 });
+  });
+  cue(dst + '-fly' + T, 'whoosh', k >= Q(T) - FD && k < Q(T) - FD + 0.3);
+}
+/** 术语标签：中英文排在同一行（行距才能处处一样） */
+function term1(key, zh, en, x, y, a, size = 40) {
+  put(key, TM(zh), { x, y, size, weight: 900, color: C.ink, a });
+  put(key + 'e', TM(en), { x: x + size * zh.length + 24, y: y + 2, size: size * 0.66, weight: 700, color: C.ink2, a });
+}
+/** 一串推导：每一步先把上一行整块移到新的一行，再原地变成这一行。
+ *  L = [{ T, pre, tok: {格子: tex}, f: h => 整行 tex, from: {格子: 源格子|[源格子…]}, br, ops, x, y }]；第一行直接出现。 */
+const mkTx = l => { const h = {}; for (const c in l.tok) h[c] = hc(c, l.tok[c]); return l.f(h); };
+function mvChain(k, id, L, o = {}) {
+  L.forEach((l, n) => { if (l.skip) return;
+    const key = id + n, size = l.size ?? o.size ?? 46, TG = l.TG ?? l.T - 3.4, pre = l.pre ?? '=\\;';
+    row(k, key, [{ T: l.T, tg: n ? TG : undefined, tx: pre }, { T: l.T, tg: undefined, tx: hc('R', mkTx(l)) }], { x: l.x ?? o.x, y: l.y ?? o.y0 + n * o.dy, size, a: l.a ?? o.a });
+    if (!n) return;
+    slots(key, 'gg0').forEach(t => { t.el.style.opacity = eqA(k, TG); }); slots(key, 'gg1').forEach(t => { t.el.style.opacity = 1; });
+    const p = L[l.prev ?? n - 1], map = [];
+    for (const c in l.tok) {
+      const s = l.from?.[c] ?? (c in p.tok ? c : null);
+      if (s == null) { boxIn(key, c, k, Q(l.T) - 1.2, Q(l.T)); continue; }
+      const S = Array.isArray(s) ? s : [s], ft = S.map(q => p.tok[q]);
+      map.push([c, S, l.tok[c], ft.every(f => f === l.tok[c]) ? undefined : ft]);
+    }
+    fold(k, { key: id + 'g' + n, src: [id + (l.prev ?? n - 1), 'R'], dst: [key, 'R'], tex: mkTx(p), size, TG, T: l.T, map, br: l.br, ops: l.ops });
+  });
+}
+/** 2×2 矩阵的 tex（元素可带格子） */
+const m2x = (a, b, c, d) => `\\begin{bmatrix}${a}&${b}\\\\${c}&${d}\\end{bmatrix}`;
+const v2x = (a, b) => `\\begin{bmatrix}${a}\\\\${b}\\end{bmatrix}`;
+// ════════════════════════════════════════════════════════════════
 const EPNO = '4.2';
 // ── 2×2 小工具
 const mm = (A, B) => A.map((r, i) => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
@@ -816,22 +907,22 @@ function def(t, k) {
   // BA = I、AB = I
   const y2 = 680, sz = { size: 42, cw: 72, rh: 62 };
   const g1 = A(k, 10) * OUT(k, 15.5);
-  const G1 = mat('dB1', AIv, 230, y2, { ...sz, color: CB, a: g1 }), G2 = mat('dA1', AM, 410, y2, { ...sz, color: CA, a: g1 });
-  put('d-eq1', '$=$', { x: 530, y: y2, size: 46, a: g1, anchor: 'c' });
+  const G1 = mat('dB1', AIv, 205, y2, { ...sz, color: CB, a: g1 }), G2 = mat('dA1', AM, 385, y2, { ...sz, color: CA, a: g1 });
+  put('d-eq1', '$=$', { x: 504, y: y2, size: 46, a: g1, anchor: 'c' });
   const M1 = mulPop(k, G1, G2, 'd1', 2, 2, 2, 11, 1.1);
-  mat('dR1', I2, 640, y2, { ...sz, ba: M1.ba * OUT(k, 15.5), ca: (i, j) => M1.ca(i, j) * OUT(k, 15.5), k: M1.pk }); M1.draw();
+  mat('dR1', I2, 602, y2, { ...sz, ba: M1.ba * OUT(k, 15.5), ca: (i, j) => M1.ca(i, j) * OUT(k, 15.5), k: M1.pk }); M1.draw();
   fm('d-ba', '$BA = I$', 140, 830, A(k, M1.end + 1), { size: 46, color: C.ink });
   const g2 = A(k, 15.5);
-  const G3 = mat('dA2', AM, 230, y2, { ...sz, color: CA, a: g2 }), G4 = mat('dB2', AIv, 422, y2, { ...sz, color: CB, a: g2 });
-  put('d-eq2', '$=$', { x: 530, y: y2, size: 46, a: g2, anchor: 'c' });
+  const G3 = mat('dA2', AM, 205, y2, { ...sz, color: CA, a: g2 }), G4 = mat('dB2', AIv, 396, y2, { ...sz, color: CB, a: g2 });
+  put('d-eq2', '$=$', { x: 504, y: y2, size: 46, a: g2, anchor: 'c' });
   const M2 = mulPop(k, G3, G4, 'd2', 2, 2, 2, 16.5, 0.9);
-  mat('dR2', I2, 640, y2, { ...sz, ba: M2.ba, ca: M2.ca, k: M2.pk }); M2.draw();
+  mat('dR2', I2, 602, y2, { ...sz, ba: M2.ba, ca: M2.ca, k: M2.pk }); M2.draw();
   fm('d-ab', '$AB = I$', 380, 830, A(k, M2.end + 1), { size: 46, color: C.ink });
   // 命名
   const NM = M2.end + 3;
-  term('d-t', '逆矩阵', 'inverse', 770, 610, A(k, NM));
-  fm('d-ai', `$${col(CB, 'B')} = ${col(CA, 'A')}^{-1}$`, 770, 715, A(k, NM + 1.5), { size: 46 });
-  term('d-iv', '可逆', 'invertible', 770, 800, A(k, NM + 4));
+  term('d-t', '逆矩阵', 'inverse', 725, 620, A(k, NM));
+  fm('d-ai', `$${col(CB, 'B')} = ${col(CA, 'A')}^{-1}$`, 725, 715, A(k, NM + 1.5), { size: 46 });
+  term('d-iv', '可逆', 'invertible', 725, 810, A(k, NM + 4));
   say(k, [[0, '先把这个矩阵读出来'], [0.5, 'e₁ 被拉到 2,1，e₂ 被拉到 1,1'], [FL - 1.8, '并排一放，就是 A'],
     [6, '再看这个矩阵 B：它一出手，网格就回到了原样'], [10, '先做 A、再做 B，等于什么都没做'], [11, '用矩阵乘法验证：B 乘 A'], [M1.end + 1, '正好是单位矩阵 I'],
     [15.5, '反过来先 B 后 A 呢？'], [M2.end + 1, '也是 I：两个顺序都撤销得干干净净'],
@@ -843,22 +934,30 @@ function def(t, k) {
 function uniq(t, k) {
   bgManga(); BIG();
   head('u', '— 4.2.1');
-  fm('u-0', `$\\text{假如 } B \\text{ 和 } C \\text{ 都是 } A \\text{ 的逆：}$`, 130, 300, A(k, 0), { size: 40 });
-  const steps = [['B', ''], ['= BI', '单位矩阵乘谁都不变'], ['= B(AC)', 'C 是逆：AC = I'], ['= (BA)C', '结合律：括号随便加'], ['= IC', 'B 是逆：BA = I'], ['= C', '']];
-  steps.forEach(([s, why], i) => { const a = A(k, 1.5 + i * 2.2); fm('u-s' + i, '$' + s + '$', 180 + (i ? 60 : 0), 380 + i * 64, a, { size: 42 }); if (why) line('u-w' + i, why, 520, 380 + i * 64, a, { size: 30, color: C.ink2 }); });
-  line('u-c', '所以逆矩阵只有一个', 130, 790, A(k, 15), { size: 42, w: 900, color: C.orangeD });
+  fm('u-0', `$\\text{假如 } B \\text{ 和 } C \\text{ 都是 } A \\text{ 的逆：}$`, 130, 290, A(k, 0), { size: 42 });
+  const cB = V_('B'), cC = P_('C'), cA = col(CA, 'A'), S0 = 1.5, ST = 4.4, YY = i => 370 + i * 80;
+  mvChain(k, 'us', [
+    { T: S0, pre: '', x: 180, y: YY(0), tok: { b: cB }, f: h => h.b },
+    { T: S0 + ST, y: YY(1), tok: { b: cB, i: 'I' }, f: h => h.b + h.i },
+    { T: S0 + 2 * ST, y: YY(2), tok: { b: cB, a: cA, c: cC }, f: h => `${h.b}(${h.a}${h.c})`, from: { a: 'i', c: 'i' } },
+    { T: S0 + 3 * ST, y: YY(3), tok: { b: cB, a: cA, c: cC }, f: h => `(${h.b}${h.a})${h.c}` },
+    { T: S0 + 4 * ST, y: YY(4), tok: { i: 'I', c: cC }, f: h => h.i + h.c, from: { i: ['b', 'a'] } },
+    { T: S0 + 5 * ST, y: YY(5), tok: { c: cC }, f: h => h.c, from: { c: ['i', 'c'] } }], { x: 240, size: 46 });
+  ['单位矩阵乘谁都不变', 'C 是逆：AC = I', '结合律：括号随便加', 'B 是逆：BA = I'].forEach((w, i) => line('u-w' + i, w, 560, YY(i + 1), A(k, S0 + (i + 1) * ST), { size: 34, color: C.ink2 }));
+  const UC = S0 + 5 * ST + 2;
+  line('u-c', '所以逆矩阵只有一个', 130, 855, A(k, UC), { size: 42, w: 900, color: C.orangeD });
   // 右边：P 压扁，撤销不了
-  const P0 = 17.5, sq = ease.inOutCubic(seg(k, Q(P0 + 1), Q(P0 + 1) + 1.4));
+  const P0 = UC + 2.5, sq = ease.inOutCubic(seg(k, Q(P0 + 1), Q(P0 + 1) + 1.4));
   const pl = plane('pu', lerpM(I2, PM, sq), { cx: 1430, cy: 600, u: 80, rect: [1040, 240, 780, 640], a: A(k, P0) });
   const pts = [[1, 2], [1, -1]], pa = A(k, P0 + 0.5);
   pts.forEach((p, i) => { const q = pl.P0([p[0], p[1] * (1 - sq)]); dotAt(q, i ? C.cyan : C.gold, 10, pa); });
   cue('u-sq', 'whoosh', sq > 0 && k < Q(P0 + 1) + 0.3);
   const ca = A(k, P0 + 3.5);
-  if (ca > 0) ring(pl.P0([1, 0])[0], pl.P0([1, 0])[1], 26, C.red, ca, 4);
-  put('u-q', '从哪来的？', { x: pl.P0([1, 0])[0] + 30, y: pl.P0([1, 0])[1] + 60, size: 36, weight: 900, color: C.redD, a: A(k, P0 + 3.5), anchor: 'l', extra: LB });
-  term('u-sg', '不可逆 / 奇异', 'singular', 600, 775, A(k, P0 + 6));
-  say(k, [[0, '一个矩阵会不会有两个不同的逆？'], [1.5, '假设 B 和 C 都是。从 B 出发'], [3.7, '乘个 I 不改变它'], [5.9, '把 I 换成 AC'], [8.1, '结合律，括号挪一挪'], [10.3, 'BA 就是 I'], [12.5, '最后得到 C'],
-    [15, 'B 就是 C：逆矩阵只有一个，所以可以放心地叫它 A 的逆'],
+  if (ca > 0) ring(pl.P0([1, 0])[0], pl.P0([1, 0])[1], 26, C.orangeD, ca, 4);
+  put('u-q', '从哪来的？', { x: pl.P0([1, 0])[0] + 30, y: pl.P0([1, 0])[1] + 60, size: 36, weight: 900, color: C.orangeD, a: A(k, P0 + 3.5), anchor: 'l', extra: LB });
+  term('u-sg', '奇异矩阵', 'singular matrix', 575, 855, A(k, P0 + 6));
+  say(k, [[0, '一个矩阵会不会有两个不同的逆？'], [1.5, '假设 B 和 C 都是。从 B 出发'], [S0 + ST - 3.4, '乘个 I 不改变它'], [S0 + 2 * ST - 3.4, '把 I 换成 AC'], [S0 + 3 * ST - 3.4, '结合律，括号挪一挪'], [S0 + 4 * ST - 3.4, 'BA 就是 I'], [S0 + 5 * ST - 3.4, 'I 乘 C，最后得到 C'],
+    [UC, 'B 就是 C：逆矩阵只有一个，所以可以放心地叫它 A 的逆'],
     [P0, '但不是每个矩阵都有逆。看这个 P：把平面压扁成一条线'], [P0 + 1, '两个不同的点，被压到了同一个地方'], [P0 + 3.5, '想撤销：这个点该回到上面，还是下面？说不清'],
     [P0 + 6, '所以 P 没有逆，这种矩阵叫不可逆，也叫奇异矩阵']]);
   frame();
@@ -869,7 +968,7 @@ const LA = [['a', 'b'], ['c', 'd']], LJ = [['d', '-b'], ['-c', 'a']];
 function formula(t, k) {
   bgManga(); BIG();
   head('f', '— 4.2.2');
-  const y = 290, sz = { size: 52, cw: 88, rh: 76 };
+  const y = 322, sz = { size: 52, cw: 88, rh: 76 };
   const v = (c, x) => col(c, x < 0 ? `(${x})` : String(x));
   const G1 = mat('fA', AM, 330, y, { ...sz, color: CA });
   nm('fAn', 'A =', G1.l - 18, y, CA, 1, 50);
@@ -879,12 +978,12 @@ function formula(t, k) {
   if (sw > 0) {
     // 2 和 1 从 A 的对角线飞过来、交换位置；另外两个 1 飞过来后加负号
     const pa = G1.cell(0, 0), pd = G1.cell(1, 1), qa = G2.cell(0, 0), qd = G2.cell(1, 1);
-    const u = sw, bend = 80 * Math.sin(Math.PI * u);
+    const u = sw, bend = 45 * Math.sin(Math.PI * u);
     put('fJa', '$2$', { x: lerp(pa[0], qd[0], u), y: lerp(pa[1], qd[1], u) - bend, size: 52, color: u > 0.5 ? CB : CA, anchor: 'c' });
-    put('fJd', '$1$', { x: lerp(pd[0], qa[0], u), y: lerp(pd[1], qa[1], u) - bend, size: 52, color: u > 0.5 ? CB : CA, anchor: 'c' });
+    put('fJd', '$1$', { x: lerp(pd[0], qa[0], u), y: lerp(pd[1], qa[1], u) + bend, size: 52, color: u > 0.5 ? CB : CA, anchor: 'c' });
     const pb = G1.cell(0, 1), pc = G1.cell(1, 0), qb = G2.cell(0, 1), qc = G2.cell(1, 0);
-    put('fJb', '$1$', { x: lerp(pb[0], qb[0], u), y: lerp(pb[1], qb[1], u) - bend * 0.6, size: 52, color: u > 0.5 ? CB : CA, anchor: 'c', a: k >= Q(6) ? 0 : 1 });
-    put('fJc', '$1$', { x: lerp(pc[0], qc[0], u), y: lerp(pc[1], qc[1], u) + bend * 0.6, size: 52, color: u > 0.5 ? CB : CA, anchor: 'c', a: k >= Q(6) ? 0 : 1 });
+    put('fJb', '$1$', { x: lerp(pb[0], qb[0], u), y: lerp(pb[1], qb[1], u) , size: 52, color: u > 0.5 ? CB : CA, anchor: 'c', a: k >= Q(6) ? 0 : 1 });
+    put('fJc', '$1$', { x: lerp(pc[0], qc[0], u), y: lerp(pc[1], qc[1], u) , size: 52, color: u > 0.5 ? CB : CA, anchor: 'c', a: k >= Q(6) ? 0 : 1 });
     if (k >= Q(6)) {
       const pp = POP(k, 6) || 1;
       put('fJb2', '$-1$', { x: qb[0] - 18, y: qb[1], size: 52, color: CB, anchor: 'c', k: pp, o: [qb[0] - 18, qb[1]] });
@@ -901,22 +1000,22 @@ function formula(t, k) {
   const zz = A(k, MP.end + 2.5);
   mat('fR', zz > 0.5 ? RZ : RR, 1200, y, { size: 44, cw: 330, rh: 76, ba: MP.ba, ca: MP.ca, k: MP.pk }); MP.draw();
   cue('f-zz', 'pop', k >= Q(MP.end + 2.5) && k < Q(MP.end + 2.5) + 0.3);
-  fm('f-ri', `$= (${ad})\\,I$`, 1380, y + 110, A(k, MP.end + 4.5), { size: 44, anchor: 'c' });
-  line('f-same', '= 1 · I：就是刚才负责撤销的 B', 1380, y + 180, A(k, MP.end + 7), { size: 40, color: CB, anchor: 'c', w: 800 });
+  fm('f-ri', `$= (${ad})\\,I$`, 1380, y + 116, A(k, MP.end + 4.5), { size: 44, anchor: 'c' });
+  line('f-same', '= 1 · I：就是刚才负责撤销的 B', 1380, y + 186, A(k, MP.end + 7), { size: 40, color: CB, anchor: 'c', w: 800 });
   // 换成字母
-  const L0 = MP.end + 10, yl = 560;
+  const L0 = MP.end + 10, yl = 615;
   fm('f-gen', `$\\begin{bmatrix} a & b \\\\ c & d\\end{bmatrix}\\begin{bmatrix} d & -b \\\\ -c & a\\end{bmatrix} = (ad - bc)\\,I$`, 130, yl, A(k, L0), { size: 46 });
   fm('f-rev', `$\\begin{bmatrix} d & -b \\\\ -c & a\\end{bmatrix}\\begin{bmatrix} a & b \\\\ c & d\\end{bmatrix} = (ad - bc)\\,I$`, 1010, yl, A(k, L0 + 3), { size: 46 });
   const C0 = L0 + 6;
-  fm('f-inv', `$ad - bc \\neq 0:\\quad A^{-1} = \\dfrac{1}{ad - bc}\\begin{bmatrix} d & -b \\\\ -c & a\\end{bmatrix}$`, 130, 730, A(k, C0), { size: 46 });
-  term('f-det', '行列式', 'determinant', 1240, 700, A(k, C0 + 3));
-  fm('f-det2', '$\\det A = ad - bc$', 1240, 780, A(k, C0 + 3), { size: 44 });
-  fm('f-0', `$ad - bc = 0:$ 若 $A^{-1}$ 存在，左乘 $\\Rightarrow \\begin{bmatrix} d & -b \\\\ -c & a\\end{bmatrix} = O \\Rightarrow A = O$，矛盾`, 130, 860, A(k, C0 + 6.5), { size: 40 });
+  fm('f-inv', `$ad - bc \\neq 0:\\quad A^{-1} = \\dfrac{1}{ad - bc}\\begin{bmatrix} d & -b \\\\ -c & a\\end{bmatrix}$`, 130, 750, A(k, C0), { size: 46 });
+  term('f-det', '行列式', 'determinant', 1240, 715, A(k, C0 + 3));
+  fm('f-det2', '$\\det A = ad - bc$', 1240, 790, A(k, C0 + 3), { size: 44 });
+  fm('f-0', `$ad - bc = 0:$ 若 $A^{-1}$ 存在，左乘 $\\Rightarrow \\begin{bmatrix} d & -b \\\\ -c & a\\end{bmatrix} = O \\Rightarrow A = O$，矛盾`, 130, 860, A(k, C0 + 6.5), { size: 38 });
   say(k, [[0, '逆矩阵怎么找？就拿 A 来试'], [1.5, '把它改造一下：2 和 1 换个位置'], [6, '另外两个数加上负号'],
     [7.5, '把两个乘起来看看，先不算'], [8.5, '左上：A 的第 1 行碰第 1 列'], [10.3, '右上'], [12.1, '左下'], [13.9, '右下'],
     [MP.end + 2.5, '算一下：右上、左下都抵消成 0'], [MP.end + 4.5, '剩下的正好是同一个数乘单位矩阵'], [MP.end + 7, '这个数是 1：改造出来的就是 A 的逆'],
     [L0, '换成别的数，每一步都一样：交换、变号、相乘'], [L0 + 3, '反过来乘，同样四个位置算一遍，结果一样'],
-    [C0, '只要 ad − bc 不是 0，两边除以它，就得到逆矩阵'], [C0 + 3, 'ad − bc 这个数叫行列式，以后细讲'],
+    [C0, '只要 ad − bc 不是 0，两边除以它，就得到逆矩阵'], [C0 + 3, 'ad − bc 这个数叫行列式'],
     [C0 + 6.5, '要是 ad − bc 等于 0：假如有逆，左乘它'], [C0 + 8.5, '改造后的矩阵就成了零矩阵'], [C0 + 10.5, '那 a、b、c、d 全是 0，A 本身就是零矩阵'], [C0 + 13, '零矩阵乘谁都是零，不可能有逆。矛盾']]);
   frame();
 }
@@ -925,32 +1024,36 @@ function formula(t, k) {
 function solve(t, k) {
   bgManga(); BIG();
   head('so', '— 4.2.3');
-  const X = 130;
-  fm('so-1', '$A\\,x = b$', X, 300, A(k, 0), { size: 50 });
-  fm('so-b', `$b = ${vec([hc('q0', '5'), hc('q1', '3')])}$`, 420, 300, A(k, 0), { size: 44, color: C.redD });
-  fm('so-2', `$${hc('ai', 'A^{-1}')}A\\,x = ${hc('ai2', 'A^{-1}')}b$`, X, 410, A(k, 2.5), { size: 50 });
-  fm('so-3', `$I\\,x = A^{-1}b$`, X, 510, A(k, 6), { size: 50 });
-  fm('so-4', `$x = A^{-1}b = \\begin{bmatrix}1&-1\\\\-1&2\\end{bmatrix}${hc('vb', vec([hc('b0', '5'), hc('b1', '3')]))} = ${hc('vx', vec([hc('x0', '2'), hc('x1', '1')]))}$`, X, 640, A(k, 9), { size: 46 });
-  line('so-w2', '两边左乘 A⁻¹', 620, 410, A(k, 2.5), { size: 30, color: C.ink2 });
-  line('so-w3', 'A⁻¹A = I', 620, 510, A(k, 6), { size: 30, color: C.ink2 });
-  if (k >= Q(9) - 0.5) {
-    land(k, 'so-4', 'b0', slotC('so-b', 'q0'), '5', 10.5, { d: 1.6, size: 44, from: C.redD }); land(k, 'so-4', 'b1', slotC('so-b', 'q1'), '3', 10.5, { d: 1.6, size: 44, from: C.redD, silent: true });
-    boxIn('so-4', 'vb', k, Q(10.5) - 1.6, Q(10.5)); boxIn('so-4', 'vx', k, Q(12), Q(12) + 0.4); cue('so-x', 'ding', k >= Q(12) && k < Q(12) + 0.3);
-  }
-  const ex = A(k, 15.5);
-  line('so-u', '解只能是它（唯一）', X, 760, A(k, 14), { size: 40, w: 900, color: C.orangeD });
-  fm('so-e', `$A(A^{-1}b) = (AA^{-1})b = b$：确实是解`, X, 840, ex, { size: 44 });
+  const X = 130, cA = col(CA, 'A'), cI = col(CB, 'A^{-1}'), cb = P_('b'), gi = v => col(CB, v);
+  const BT = { u: P_('5'), v: P_('3') }, MT = { m0: gi('1'), m1: gi('-1'), m2: gi('-1'), m3: gi('2') }, H = o => Object.fromEntries(Object.entries(o).map(([c, x]) => [c, hc(c, x)]));
+  const hB = H(BT), hM = H(MT);
+  fm('so-b', `$${cb} = ${v2x(hB.u, hB.v)}$`, 420, 290, A(k, 0), { size: 44 });
+  fm('so-Ai', `$${cI} = ${m2x(hM.m0, hM.m1, hM.m2, hM.m3)}$`, 640, 290, A(k, 0.8), { size: 44 });
+  const T1 = 6, T2 = 11, T3 = 16, T4 = 21, T5 = 23;
+  mvChain(k, 'so', [
+    { T: 0, pre: '', tok: { a: cA, x: 'x', b: cb }, f: h => `${h.a}${h.x} = ${h.b}` },
+    { T: T1, pre: '', tok: { p: cI, a: cA, x: 'x', q: cI, b: cb }, f: h => `${h.p}${h.a}${h.x} = ${h.q}${h.b}` },
+    { T: T2, pre: '', tok: { i: 'I', x: 'x', q: cI, b: cb }, f: h => `${h.i}${h.x} = ${h.q}${h.b}`, from: { i: ['p', 'a'] } },
+    { T: T3, pre: '', tok: { x: 'x', q: cI, b: cb }, f: h => `${h.x} = ${h.q}${h.b}`, from: { x: ['i', 'x'] } }], { x: X, y0: 290, dy: 95, size: 48 });
+  line('so-w2', '两边左乘 A⁻¹', 640, 385, A(k, T1 - 3.4) * OUT(k, T4 - 2.4), { size: 36, color: C.ink2 });
+  line('so-w3', 'A⁻¹A = I', 640, 480, A(k, T2 - 3.4) * OUT(k, T4 - 2.4), { size: 36, color: C.ink2 });
+  row(k, 'so4', [{ T: T4, fly: 1, tx: `=\\;${m2x(hM.m0, hM.m1, hM.m2, hM.m3)}${v2x(hB.u, hB.v)}` }, { T: T5, tx: `\\;=\\;${v2x('2', '1')}` }], { x: X + 30, y: 685, size: 46 });
+  flyN(k, 'so4', T4, [...Object.keys(MT).map(c => [c, 'so-Ai', c, MT[c]]), ...Object.keys(BT).map(c => [c, 'so-b', c, BT[c]])], { size: 44 });
+  cue('so-x', 'ding', k >= Q(T5) && k < Q(T5) + 0.3);
+  const ex = A(k, T5 + 5);
+  line('so-u', '解只能是它（唯一）', X, 790, A(k, T5 + 3), { size: 40, w: 900, color: C.orangeD });
+  fm('so-e', `$${cA}(${cI}${cb}) = (${cA}${cI})${cb} = ${cb}$：确实是解`, X, 862, ex, { size: 44 });
   // 网格：b 点被 A⁻¹ 送回 x
-  const g = ease.inOutCubic(seg(k, Q(12), Q(12) + 1.8));
-  const pl = plane('pso', mm(lerpM(I2, AIv, g), AM), { ...PLA, cx: 1300, fa: 0.4 });
+  const g = ease.inOutCubic(seg(k, Q(T5), Q(T5) + 1.8));
+  const pl = plane('pso', mm(lerpM(I2, AIv, g), AM), { ...PLA, cx: 1300, fa: 0, noF: true });
   const pb = mv(lerpM(I2, AIv, g), BV);
-  dotAt(pl.P0(pb), C.red, 11, A(k, 0.5));
-  vTag('so-tb', pl, BV, '$b$', [40, -30], C.redD, A(k, 0.5) * OUT(k, 12), 38);
-  vTag('so-tx', pl, XV, '$x$', [40, -30], C.redD, A(k, 12) * seg(g, 0.95, 1), 38);
-  cue('so-g', 'whoosh', g > 0 && k < Q(12) + 0.3);
-  say(k, [[0, '有了逆矩阵，解方程组就是一步的事。比如 A x = b'], [2.5, '两边同时左乘 A 的逆'], [6, 'A 逆乘 A 是 I，左边只剩 x'],
-    [9, '右边乘出来'], [10.5, '行乘列'], [12, 'x 等于 2,1。网格上看：A 的逆把 b 送回了 x'],
-    [14, '而且只要 A x = b，就只能推出这个 x：解是唯一的'], [15.5, '它也确实是解：A 乘 A 逆 b，结合律一合，就是 b']]);
+  dotAt(pl.P0(pb), C.gold, 11, A(k, 0.5));
+  vTag('so-tb', pl, BV, '$b$', [40, -30], C.goldD, A(k, 0.5) * OUT(k, T5), 38);
+  vTag('so-tx', pl, XV, '$x$', [40, -30], C.goldD, A(k, T5) * seg(g, 0.95, 1), 38);
+  cue('so-g', 'whoosh', g > 0 && k < Q(T5) + 0.3);
+  say(k, [[0, '有了逆矩阵，解方程组就是一步的事。比如 A x = b'], [T1 - 3.4, '两边同时左乘 A 的逆'], [T2 - 3.4, 'A 逆乘 A 是 I，左边只剩 x'],
+    [T3 - 3.4, 'I 乘 x 就是 x'], [T4 - 2, '把 A 的逆和 b 的数放进来'], [T5, '行乘列，x 等于 2,1。网格上看：A 的逆把 b 送回了 x'],
+    [T5 + 3, '而且只要 A x = b，就只能推出这个 x：解是唯一的'], [T5 + 5, '它也确实是解：A 乘 A 逆 b，结合律一合，就是 b']]);
   frame();
 }
 
@@ -963,28 +1066,33 @@ function props(t, k) {
   line('pp-1w', '反过来读：A 就是 A⁻¹ 的逆', X + 520, 300, A(k, 1.5), { size: 40, color: C.ink2 });
   fm('pp-1c', `$(A^{-1})^{-1} = A$`, X, 380, A(k, 3.5), { size: 44, color: C.orangeD });
   // 流水线：x → B → A；撤销：A⁻¹ → B⁻¹
-  const PY = 520, bx = [800, 1060], P1 = 7;
+  const PY = 490, bx = [800, 1060], P1 = 7;
   const pa = A(k, P1);
   if (pa > 0) {
     ctx.save(); ctx.globalAlpha = pa; ctx.strokeStyle = C.ink2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(660, PY); ctx.lineTo(1780, PY); ctx.stroke(); ctx.restore();
     const box = (x, s, c, a, key) => { if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(x - 60, PY - 48, 120, 96, 14); ctx.fill(); ctx.stroke(); ctx.restore(); reg({ kind: 'rect', x: x - 60, y: PY - 48, w: 120, h: 96, inset: 4, outset: 3 }); put(key, '$' + s + '$', { x, y: PY, size: 46, color: c, a, anchor: 'c' }); };
     put('pp-x', '$x$', { x: 640, y: PY - 40, size: 40, a: pa, anchor: 'c', extra: LB });
     box(bx[0], 'B', C.cyanD, pa, 'pp-bB'); box(bx[1], 'A', CA, pa, 'pp-bA');
-    box(1340, 'A^{-1}', CA, A(k, P1 + 3), 'pp-bAi'); box(1600, 'B^{-1}', C.cyanD, A(k, P1 + 4.5), 'pp-bBi');
+    box(1340, 'A^{-1}', CB, A(k, P1 + 3), 'pp-bAi'); box(1600, 'B^{-1}', C.cyanD, A(k, P1 + 4.5), 'pp-bBi');
     put('pp-y', '$x$', { x: 1800, y: PY - 40, size: 40, a: A(k, P1 + 4.5), anchor: 'c', extra: LB });
   }
-  fm('pp-2', `$(AB)^{-1} = B^{-1}A^{-1}$`, X, 660, A(k, P1 + 6), { size: 46, color: C.orangeD });
+  fm('pp-2', `$(AB)^{-1} = B^{-1}A^{-1}$`, X, 610, A(k, P1 + 6), { size: 46, color: C.orangeD });
   const bm = (r, c) => `\\textcolor{${c}}{\\begin{bmatrix} ${r[0].join(' & ')} \\\\ ${r[1].join(' & ')} \\end{bmatrix}}`;
   const BMt = [['1', '1'], ['0', '1']], BIt = [['1', '-1'], ['0', '1']], AMt = [['2', '1'], ['1', '1']], AIt = [['1', '-1'], ['-1', '2']];
-  fm('pp-ex', `$A = ${bm(AMt, CA)},\\quad B = ${bm(BMt, C.cyanD)},\\quad B^{-1} = ${bm(BIt, C.cyanD)}$`, 760, 640, A(k, P1 + 7.5), { size: 40 });
-  fm('pp-3n', `$(AB)(B^{-1}A^{-1}) = A\\Big(${bm(BMt, C.cyanD)}${bm(BIt, C.cyanD)}\\Big)A^{-1} = A\\,I\\,A^{-1} = ${bm(AMt, CA)}${bm(AIt, CA)} = I$`, X, 760, A(k, P1 + 9) * OUT(k, P1 + 14), { size: 40 });
-  fm('pp-3', `$(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AIA^{-1} = AA^{-1} = I$`, X, 760, A(k, P1 + 14), { size: 44 });
-  fm('pp-4', `$(B^{-1}A^{-1})(AB) = B^{-1}(A^{-1}A)B = B^{-1}B = I$`, X, 840, A(k, P1 + 17), { size: 44 });
+  fm('pp-ex', `$A = ${bm(AMt, CA)},\\quad B = ${bm(BMt, C.cyanD)},\\quad B^{-1} = ${bm(BIt, C.cyanD)}$`, 760, 600, A(k, P1 + 7.5), { size: 40 });
+  const tA = col(CA, 'A'), tB = V_('B'), tC = V_('B^{-1}'), tD = col(CB, 'A^{-1}'), oa = OUT(k, P1 + 24.6);
+  if (oa > 0) mvChain(k, 'ppc', [
+    { T: P1 + 9, pre: '', y: 700, tok: { a: tA, b: tB, c: tC, d: tD }, f: h => `(${h.a}${h.b})(${h.c}${h.d})` },
+    { T: P1 + 13.9, y: 800, x: X + 40, tok: { a: tA, b: bm(BMt, C.cyanD), c: bm(BIt, C.cyanD), d: tD }, f: h => `${h.a}\\big(${h.b}${h.c}\\big)${h.d}` },
+    { T: P1 + 18.9, y: 800, x: 770, tok: { a: tA, i: 'I', d: tD }, f: h => `${h.a}\\,${h.i}\\,${h.d}`, from: { i: ['b', 'c'] } },
+    { T: P1 + 23.2, y: 800, x: 1010, tok: { r: 'I' }, f: h => h.r, from: { r: ['a', 'i', 'd'] } }], { x: X, size: 44, a: oa });
+  fm('pp-3', `$(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AIA^{-1} = AA^{-1} = I$`, X, 720, A(k, P1 + 25), { size: 44 });
+  fm('pp-4', `$(B^{-1}A^{-1})(AB) = B^{-1}(A^{-1}A)B = B^{-1}B = I$`, X, 810, A(k, P1 + 28), { size: 44 });
   say(k, [[0, '逆矩阵有几条好用的性质。先看定义'], [1.5, '反过来读：A 也把 A 逆撤销了'], [3.5, '所以 A 逆的逆，就是 A 自己'],
     [P1, '再看两个矩阵的乘积 AB：先做 B，再做 A'], [P1 + 3, '想撤销，得先撤销最后做的 A'], [P1 + 4.5, '再撤销 B'],
-    [P1 + 6, '所以 AB 的逆是 B 逆乘 A 逆，顺序倒过来。又是穿袜子穿鞋'],
-    [P1 + 7.5, '拿具体的数试：A，再配一个推一下的 B'], [P1 + 9, '乘一下：结合律让中间的 B 和 B 逆先碰面'], [P1 + 11, '它们一乘是 I，剩下 A 乘 A 逆，也是 I'],
-    [P1 + 14, '换成别的可逆矩阵，每一步都一样'], [P1 + 17, '另一个顺序也一样是 I']]);
+    [P1 + 6, '所以 AB 的逆是 B 逆乘 A 逆，顺序倒过来。就像先穿袜子再穿鞋，脱的时候得先脱鞋'],
+    [P1 + 7.5, '拿具体的数试：A，再配一个推一下的 B'], [P1 + 9, '乘一下 AB 和 B 逆 A 逆'], [P1 + 10.5, '结合律：让中间的 B 和 B 逆先碰面'], [P1 + 15.5, '它们一乘是 I'], [P1 + 20.5, '剩下 A 乘 A 逆，也是 I'],
+    [P1 + 25, '换成别的可逆矩阵，每一步都一样'], [P1 + 28, '另一个顺序也一样是 I']]);
   frame();
 }
 function propsT(t, k) {
@@ -1050,7 +1158,7 @@ function elem(t, k) {
   mat('elR', mm(E2, AM), 1180, y, { ...sz, ba: MP.ba, ca: MP.ca, k: MP.pk }); MP.draw();
   const c2 = MP.end + 2;
   fm('el-c', `$A\\text{ 直接做 }R_2 - 2R_1:\\ [\\,1\\ \\ 1\\,] - 2[\\,2\\ \\ 1\\,] = [\\,-3\\ \\ -1\\,]$`, 700, 590, A(k, c2), { size: 44 });
-  line('el-ok', '✓ 一样', 1560, 590, A(k, c2 + 2), { size: 40, w: 900, color: C.greenD });
+  line('el-ok', '✓ 一样', 1680, 590, A(k, c2 + 2), { size: 40, w: 900, color: C.greenD });
   fm('el-w', `$EA\\text{ 第 2 行} = (-2)\\cdot(A\\text{ 第 1 行}) + 1\\cdot(A\\text{ 第 2 行})$`, 700, 680, A(k, c2 + 4), { size: 44 });
   const IV = c2 + 8.5;
   fm('el-i', `$\\text{撤销：}R_2 + 2R_1 \\Rightarrow E^{-1} = \\begin{bmatrix}1&0\\\\2&1\\end{bmatrix}$`, 700, 800, A(k, IV), { size: 40 });
@@ -1269,6 +1377,7 @@ function drawShot(s, t) {
   ctx = ctx1; LAYER = 1;
   ctx1.save(); ctx2.save();
   CURSHOT = s.id;
+  document.querySelectorAll('[style*="visibility: hidden"]').forEach(e => { e.style.visibility = ''; });   // __visreset：上一帧飞行时藏起来的格子先放出来，拖进度条也不会丢字
   SCENES[s.id](t, (t - s.t0) / UNIT, s);
   ctx1.restore(); ctx2.restore();
   COMPAT = () => null;
