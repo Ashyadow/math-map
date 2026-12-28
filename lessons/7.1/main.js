@@ -38,8 +38,8 @@ window.__recSub = () => RECSUB;
 // ── 二次元彩色漫画 · 配色参考“轻链”的色调（宝蓝偏紫、冰蓝、银白、灰蓝、金色点缀；只借颜色）
 const C = {
   paper: '#ECF0F7', panel: '#FBFCFF', ink: '#1B2A78', ink2: '#56679C', tone: '#3D5AC2', mid: '#4A68CF', midL: '#C9D6F3', line: '#8EA3E0', trim: '#C9A24E',
-  cyan: '#7CC6EE', gold: '#E8C468', violet: '#A58BEA', orange: '#3B62E0', red: '#E5534B', green: '#4CC2A4',
-  cyanD: '#2479BD', goldD: '#9C7618', greenD: '#1F8E73', orangeD: '#3B62E0', violetD: '#7A4FD6', redD: '#C93A33',
+  cyan: '#7CC6EE', gold: '#E8C468', violet: '#A58BEA', orange: '#2575C4', red: '#A58BEA', green: '#4CC2A4',
+  cyanD: '#2575C4', goldD: '#9C7618', greenD: '#1F8E73', orangeD: '#2575C4', violetD: '#6F4BC8', redD: '#6F4BC8',
 };
 // ── DOM 文字：每帧按 key 复用节点
 const doms = { 1: document.getElementById('dom'), 2: document.getElementById('dom2') };
@@ -314,6 +314,7 @@ function land(k, key, cls, src, texes, k0, o = {}) {
   if (!o.silent) cue(`${key}~${cls}`, 'tick', u >= 1 && k < Q(k0) + 0.3);
   if (!S.length || !(u > 0 && u < 1)) return;
   const e = ease.inOutCubic(u), n = Math.max(T.length, S.length), s0 = o.size ?? 46;
+  const late = T.length === 1 && S.length > 1 && Array.isArray(o.fromTex) && o.fromTex.some(f => f !== texes);   // 几个数算成一个：各自保持原样靠拢，碰到一起才变成结果
   // 放一个飞行节点：先按当前字号放一次量出“节点中心 → 字形中心”的偏移，再按字形中心放到位
   const fly = (kk, tx, size, color, a, gx, gy) => {
     const html = '$' + hc('fly', tx) + '$', n1 = put(kk, html, { x: 0, y: 0, size, color, anchor: 'c', layer: 1 }); if (!n1) return null;
@@ -325,20 +326,64 @@ function land(k, key, cls, src, texes, k0, o = {}) {
   for (let i = 0; i < n; i++) {
     const t = T[i < T.length ? i : 0], p = S[i % S.length], tx = Array.isArray(texes) ? texes[i % texes.length] : texes;
     const ft = o.fromTex ? (Array.isArray(o.fromTex) ? o.fromTex[i % o.fromTex.length] : o.fromTex) : tx;   // 起飞时的样子（默认就是目标的字）
-    const kk = `${key}~${cls}${i}`, toC = glyphColor(t.el), fromC = o.from ?? o.color ?? toC;
+    const kk = `${key}~${cls}${i}`, CM = /color/, toC = CM.test(tx) ? getComputedStyle(t.el).color : glyphColor(t.el), fromC = CM.test(ft) ? toC : o.froms?.[i % S.length] ?? o.from ?? o.color ?? toC;   // 式子里自带颜色的部分按自己的颜色，其余用底色
     const m0 = fly(kk, tx, s0, fromC); if (!m0) continue;
     const R = pxOf(m0.g) / s0, sz = lerp(s0, pxOf(t.el) / R, e);            // 目标格子的真实字号
     const fm = ft !== tx ? fly(kk + 'f', ft, sz, fromC) : null;
     const srcOff = (fm || fly(kk, tx, sz, fromC)).off;
     const gsx = p.node ? p[0] + srcOff[0] : p[0], gsy = p.node ? p[1] + srcOff[1] : p[1];   // 起点字形中心
-    const gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 34) * Math.sin(Math.PI * e);
+    // 直线飞（Ethan 2026-12-26）；路上有字挡着时才用 o.via = [[x1,y1],[x2,y2]] 绕过去（三次贝塞尔）
+    let gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 0) * Math.sin(Math.PI * e);
+    if (o.via) { const [c1, c2] = o.via, f = 1 - e; gx = f * f * f * gsx + 3 * f * f * e * c1[0] + 3 * f * e * e * c2[0] + e * e * e * t.x; gy = f * f * f * gsy + 3 * f * f * e * c1[1] + 3 * f * e * e * c2[1] + e * e * e * t.y; }
     const ma = i >= T.length ? 1 - seg(e, 0.55, 0.92) : 1;           // 合并：多出来的几份快到时淡掉，只留一份落地，不糊成一团
     // 起飞时是源头的字，飞到最高点附近很快换成目标的字（换的那一下很短，还带一点放大，不会半透明糊着）
     const mi = fm ? ease.outCubic(seg(e, 0.4, 0.55)) : 1, mo = fm ? 1 - seg(e, 0.35, 0.5) : 0;
     const col = mixC(fromC, toC, e);
+    if (late && fm) {
+      fly(kk + 'f', ft, sz, fromC, 1 - seg(e, 0.62, 0.88), gx, gy);
+      if (i === 0) { const w = ease.outCubic(seg(e, 0.76, 0.98)); fly(kk, tx, sz * lerp(0.7, 1, w), toC, w, t.x, t.y); } else hide(kk);
+      continue;
+    }
+    if (late) { fly(kk, tx, sz, fromC, 1 - seg(e, 0.62, 0.88), gx, gy); if (i === 0) { const w = ease.outCubic(seg(e, 0.76, 0.98)); fly(kk + 'r', tx, sz * lerp(0.7, 1, w), toC, w, t.x, t.y); } continue; }
     fly(kk, tx, fm ? sz * lerp(0.7, 1, mi) : sz, col, ma * mi, gx, gy);
     if (fm) fly(kk + 'f', ft, sz * lerp(1, 0.8, seg(e, 0.35, 0.5)), col, ma * mo, gx, gy);
   }
+}
+/** 先移过去、再原地合并：src 那一块（格子类名）整块平移到 dst 那一块的位置（TG 起），停一下，再在原地变成 dst（T 落地）。
+ *  map: [[目标格子, 源格子|[源格子…], 目标tex, [起飞tex…], arc]…]；br / ops：dst 的第 i 个括号 / 运算符来自 src 的第几个（-1 = 淡入）。
+ *  要在 dst 那一行 put 之后调用；括号滑着收窄，不闪。 */
+function fold(k, o) {
+  const dG = 3.2, { key, src, dst, size, TG, T, map } = o;
+  GAP(TG, 0, dG + 0.4 + FD);
+  const tg = Q(TG), t1 = Q(T), tm = Math.max(t1 - FD, tg + 0.1), ge = Math.min(tg + dG, tm), D = slots(...dst)[0], S = slots(...src)[0];
+  if (S) S.el.style.opacity = '';
+  if (!D || !S) { hide(key); return; }
+  if (Math.abs(S.y - D.y) < 12 && k > tg && k < ge) { const w = (k - tg) / (ge - tg); S.el.style.opacity = 1 - 0.8 * ease.outCubic(seg(w, 0, 0.25)) * (1 - seg(w, 0.7, 1)); }   // 往右移时从原式上面经过：原式先变淡，不糊在一起
+  if (window.__foldlog) window.__foldlog[CURSHOT + ' ' + key] = [tg, ge, tm, t1];
+  const leaf = (el, sel, cl) => [...el.querySelectorAll(sel)].filter(x => { for (let p = x; p && p !== el; p = p.parentElement) if (cl.some(c => p.classList.contains('s-' + c))) return false; return true; });
+  const BR = '.mopen,.mclose', OP = '.mbin,.mrel', dc = map.map(m => m[0]), sc = [...new Set(map.flatMap(m => m[1]))];
+  const db = leaf(D.el, BR, dc), dop = leaf(D.el, OP, dc);
+  [...db, ...dop].forEach(e => { e.style.position = e.style.left = e.style.top = e.style.opacity = ''; });
+  D.el.style.visibility = k < tm ? 'hidden' : 'visible';
+  if (k >= tg && k < t1) {
+    const html = '$' + hc('reg', o.tex) + '$', at = (x, y) => put(key, html, { x, y, size, color: o.color ?? C.ink });
+    at(600, 500); const r = slots(key, 'reg')[0], ox = r.x - r.w / 2 - 600, oy = r.y - 500, u = ease.inOutCubic(seg(k, tg, ge));
+    at(lerp(S.x - S.w / 2, D.x - D.w / 2, u) - ox, lerp(S.y, D.y, u) - oy);
+    cue(key + '-g', 'whoosh', k < tg + 0.3);
+    const R = slots(key, 'reg')[0].el, sb = leaf(R, BR, sc), sop = leaf(R, OP, sc), on = k >= tm, v = seg(k, tm, t1), e = ease.inOutCubic(v);
+    const bm = o.br || (sb.length === db.length ? db.map((_, i) => i) : db.map(() => -1)), om = o.ops || (sop.length === dop.length ? dop.map((_, i) => i) : dop.map(() => -1));
+    if (o.br && o.br.length !== db.length || o.ops && o.ops.length !== dop.length) console.log('FOLD?', key, db.length, dop.length, sb.length, sop.length);
+    [[sb, db, bm], [sop, dop, om]].forEach(([s, d, m]) => {
+      if (on) d.forEach((el, i) => {
+        if (m[i] < 0) { el.style.opacity = seg(v, 0.45, 0.8); return; }
+        const p = toStage(s[m[i]].getBoundingClientRect()), q = toStage(el.getBoundingClientRect());
+        el.style.position = 'relative'; el.style.left = (p[0] - q[0]) * (1 - e) + 'px'; el.style.top = (p[1] - q[1]) * (1 - e) + 'px';
+      });
+      s.forEach((el, i) => { el.style.opacity = !on ? '' : m.includes(i) ? 0 : 1 - seg(v, 0, 0.25); });
+    });
+    sc.forEach(c => slots(key, c).forEach(t => { t.el.style.opacity = on ? 0 : ''; }));
+  } else hide(key);
+  map.forEach(([c, s, tx, ft, arc], n) => land(k, dst[0], c, (Array.isArray(s) ? s : [s]).map(q => sp(key, q)), tx, T, { froms: (Array.isArray(s) ? s : [s]).map(q => { const z = slots(key, q)[0]; return z ? glyphColor(z.el) : undefined; }), d: FD, size, arc: arc ?? 0, fromTex: ft, silent: n > 0 }));
 }
 /** 容器（括号、等号、“x =”）跟着飞行一起淡入，不先空着等内容 */
 function boxIn(key, cls, k, t0, t1) {
@@ -397,7 +442,7 @@ const tri = s => 1 - Math.abs(2 * s - 1);
 /** 本页标题旁白框（左上），宽度跟着字走 */
 // KPN / EPNO 由每集的 src_ep.js 定义
 function head(key, label, title, a = 1) {
-  const m = new RegExp(EPNO.replace('.', '\\.') + '\\.(\\d)').exec(label || ''); if (!m) return;
+  const m = new RegExp(EPNO.replace('.', '\\.') + '\\.(\\d+)').exec(label || ''); if (!m) return;
   const [zh, en] = KPN[m[1]];
   put('kph', `<span style="color:${C.orangeD}">${EPNO}.${m[1]}</span>&nbsp;&nbsp;${zh}&nbsp;&nbsp;<span style="color:${C.ink2};font-weight:700;font-size:0.72em">${en}</span>`, { x: 40, y: 48, size: 40, weight: 900, color: C.ink, a, layer: 2 });
 }
@@ -555,8 +600,8 @@ const RY = [470, 570, 670];
 function boxOf(key) { const n = nodes.get(key); if (!n || !used.has(key)) return null; const r = n.getBoundingClientRect(), w = wrapEl.getBoundingClientRect(), sc = w.width / 1920; return { x0: (r.left - w.left) / sc, y0: (r.top - w.top) / sc, x1: (r.right - w.left) / sc, y1: (r.bottom - w.top) / sc }; }
 /** 术语标签：中文 + 英文两行 */
 function term(key, zh, en, x, y, a, anchor = 'l', size = 40) {
-  put(key, TM(zh), { x, y, size, weight: 900, color: C.ink, a, anchor });
-  if (en) put(key + 'e', TM(en), { x, y: y + size * 0.95, size: size * 0.62, weight: 700, color: C.ink2, a, anchor });
+  const nz = put(key, TM(zh), { x, y, size, weight: 900, color: C.ink, a, anchor }); if (!nz) return;
+  if (en) put(key + 'e', TM(en), { x: anchor === 'l' ? x + sizeOf(nz)[0] + 16 : x, y: anchor === 'l' ? y + 2 : y + size * 0.95, size: size * 0.66, weight: 700, color: C.ink2, a, anchor });   // 中英文同一行
 }
 
 /** 交换：两行（方程和矩阵）沿弧线互换位置；kk 是本步内的慢单位 */
@@ -594,6 +639,52 @@ function scaleAnim(key, kk, st, op, ys, fast) {
 const tapOf = (op, j, fast) => op.t === 'scale' ? SCS(fast).tap(j) : op.t === 'add' ? tapB(j, fast) : 3;
 const OPN = { swap: ['交换', 'interchange'], scale: ['倍乘', 'scaling'], add: ['倍加', 'replacement'] };
 // ════════════════════════════════════════════════════════════════
+// 式子一行一行写：整块移到新的一行 → 原地合并 → 出结果（2026-12-26 从技能 2 搬来）
+const eqA = (k, tg) => k < Q(tg) ? 0 : Math.max(0.002, ease.outCubic(seg(k, Q(tg) + 2.4, Q(tg) + 3.1)));   // 式子移到位时，等号才出现
+/** 一行式子分成几块：默认直接出现；fly = 数字从源头飞来，括号跟着浮出来；tg = 等 fold 把式子移到位 */
+function row(k, key, parts, o) {
+  const st = Math.min(...parts.map(p => p.tg != null ? Q(p.tg) : p.fly ? Q(p.T) - FD : Q(p.T)));
+  parts.forEach(p => Q(p.T));
+  if (k < st) return;
+  put(key, '$' + parts.map((p, i) => hc('gg' + i, p.tx)).join('') + '$', { size: 48, color: C.ink, ...o, a: o.a ?? 1 });
+  parts.forEach((p, i) => { const a = p.tg != null ? (i ? eqA(k, p.tg) : A(k, p.tg)) : p.fly ? ease.inOutSine(seg(k, Q(p.T) - 2, Q(p.T) - 0.2)) : ease.outCubic(seg(k, Q(p.T), Q(p.T) + 0.4)); slots(key, 'gg' + i).forEach(t => { t.el.style.opacity = a; }); });
+}
+/** 一批数字从 [源节点, 源格子] 慢慢移到目标格子；颜色不变；[目标格, 源节点(或 [节点,格子] 列表), 源格, 字, 起飞字] */
+function flyN(k, dst, T, list, o = {}) {
+  list.forEach(([dc, sk, sc, tx, ft], n) => {
+    const src = Array.isArray(sk) ? sk.map(([a, b]) => sp(a, b)) : sp(sk, sc);
+    land(k, dst, dc, src, tx, T, { d: FD, size: 48, arc: 0, ...o, fromTex: ft, silent: n > 0 });
+  });
+  cue(dst + '-fly' + T, 'whoosh', k >= Q(T) - FD && k < Q(T) - FD + 0.3);
+}
+/** 术语标签：中英文排在同一行（行距才能处处一样） */
+function term1(key, zh, en, x, y, a, size = 40) {
+  put(key, TM(zh), { x, y, size, weight: 900, color: C.ink, a });
+  put(key + 'e', TM(en), { x: x + size * zh.length + 24, y: y + 2, size: size * 0.66, weight: 700, color: C.ink2, a });
+}
+/** 一串推导：每一步先把上一行整块移到新的一行，再原地变成这一行。
+ *  L = [{ T, pre, tok: {格子: tex}, f: h => 整行 tex, from: {格子: 源格子|[源格子…]}, br, ops, x, y }]；第一行直接出现。 */
+const mkTx = l => { const h = {}; for (const c in l.tok) h[c] = hc(c, l.tok[c]); return l.f(h); };
+function mvChain(k, id, L, o = {}) {
+  L.forEach((l, n) => { if (l.skip) return;
+    const key = id + n, size = l.size ?? o.size ?? 46, TG = l.TG ?? l.T - 3.4, pre = l.pre ?? '=\\;';
+    row(k, key, [{ T: l.T, tg: n ? TG : undefined, tx: pre }, { T: l.T, tg: undefined, tx: hc('R', mkTx(l)) }], { x: l.x ?? o.x, y: l.y ?? o.y0 + n * o.dy, size, a: l.a ?? o.a });
+    if (!n) return;
+    slots(key, 'gg0').forEach(t => { t.el.style.opacity = eqA(k, TG); }); slots(key, 'gg1').forEach(t => { t.el.style.opacity = 1; });
+    const p = L[l.prev ?? n - 1], map = [];
+    for (const c in l.tok) {
+      const s = l.from?.[c] ?? (c in p.tok ? c : null);
+      if (s == null) { boxIn(key, c, k, Q(l.T) - 1.2, Q(l.T)); continue; }
+      const S = Array.isArray(s) ? s : [s], ft = S.map(q => p.tok[q]);
+      map.push([c, S, l.tok[c], ft.every(f => f === l.tok[c]) ? undefined : ft]);
+    }
+    fold(k, { key: id + 'g' + n, src: [id + (l.prev ?? n - 1), 'R'], dst: [key, 'R'], tex: mkTx(p), size, TG, T: l.T, map, br: l.br, ops: l.ops });
+  });
+}
+/** 2×2 矩阵的 tex（元素可带格子） */
+const m2x = (a, b, c, d) => `\\begin{bmatrix}${a}&${b}\\\\${c}&${d}\\end{bmatrix}`;
+const v2x = (a, b) => `\\begin{bmatrix}${a}\\\\${b}\\end{bmatrix}`;
+// ════════════════════════════════════════════════════════════════
 // 7.1 向量空间 —— 一个抛球轨迹 h₁ = 1 + 8t − 5t² 贯穿到底
 const EPNO = '7.1';
 const KPN = { 1: ['向量空间公理', 'Vector Space Axioms'], 2: ['例子：多项式、函数、矩阵空间', 'Polynomial, Function & Matrix Spaces'],
@@ -604,10 +695,20 @@ const pv = c => t => c[0] + c[1] * t + c[2] * t * t;
 const h1 = pv(H1), h2 = pv(H2), hs = pv(HS), h12 = t => 2 * h1(t);
 const T1END = (8 + Math.sqrt(84)) / 10;          // h₁ 落地的时刻
 // 每个对象整期一个颜色
-const K1 = [C.orange, C.orangeD], K2 = [C.gold, C.goldD], KS = [C.violet, C.violetD], KM = ['#F2A97E', '#B9592A'], KG = [C.green, C.greenD];
-const KB = [[C.cyan, C.cyanD], ['#9FDCC4', '#1F8E73'], ['#F3A6C8', '#B0417A']];   // 积木 1、t、t²
+const K1 = [C.orange, C.orangeD], K2 = [C.gold, C.goldD], KS = [C.violet, C.violetD], KM = [C.cyan, C.cyanD], KG = [C.green, C.greenD];
+const KB = [[C.cyan, C.cyanD], [C.gold, C.goldD], [C.violet, C.violetD]];   // 积木 1、t、t²
 const BT = ['1', 't', 't^2'];
 
+/** 补省略的 0：原来的各项先沿直线滑开留出空位，再一拍补一个。parts = [[格子, 是不是新补的]] 从左到右 */
+function spread(k, key, T0, parts, dT = 0.8) {
+  const u = ease.inOutCubic(seg(k, Q(T0) - 1.5, Q(T0) - 0.3)), els = parts.map(([c]) => slots(key, c)[0]?.el); if (els.some(x => !x)) return;
+  els.forEach(x => { x.style.position = 'relative'; x.style.left = '0px'; });
+  const sc = wrapEl.getBoundingClientRect().width / 1920, L0 = els.map(x => x.getBoundingClientRect().left / sc); let w = 0, n = 0;
+  parts.forEach(([c, isNew], i) => {
+    els[i].style.left = `${-w * (1 - u)}px`;
+    if (isNew) { const T = T0 + n * dT; w += L0[i + 1] - L0[i]; els[i].style.opacity = RV(k, T, 0.35); cue(key + 'sp' + n, 'tick', k >= Q(T) && k < Q(T) + 0.25); n++; }
+  });
+}
 // ── 平面坐标图（t 秒 → h 米）
 const mkP = (ox, oy, sx, sy, t0, t1, hb, ht) => ({ ox, oy, sx, sy, t0, t1, hb, ht });
 const px = (P, t, h) => [P.ox + t * P.sx, P.oy - h * P.sy];
@@ -848,7 +949,7 @@ function axioms(t, k) {
   frame();
 }
 /** 7.1.2（一）：二次以内的多项式 —— 相加就是系数相加 */
-const PL1 = `$h_1 + h_2 = (${polyT(H1, 'p', true)}) + (${polyT(H2, 'q', true)})$`;
+const PL1 = `$h_1 + h_2 = (${polyT(H1, 'p', true)}) + (${hc('n0', hc('q0', '0') + ' + ')}${hc('o1', hc('q1', '2') + 't')}${hc('n2', ' + ' + hc('q2', '0') + 't^2')}${hc('o3', ')')}$`;
 const PL2 = `$= (${hc('r0', '1')} + ${hc('s0', '0')}) + (${hc('r1', '8')} + ${hc('s1', '2')})t + (${hc('r2', '-5')} + ${hc('s2', '0')})t^2$`;
 const PL3 = `$= ${polyT(HS, 'u')}$`;
 function poly(t, k) {
@@ -856,7 +957,8 @@ function poly(t, k) {
   head('po', '— 7.1.2');
   plotA(PA, 0); labsA(PA, 1, 1, 1, 0);
   put('po-1', PL1, { x: LX, y: 260, size: 42, color: C.ink, a: A(k, 0.3) });
-  const F0 = 4.5, fa = Math.max(0.002, ease.inOutCubic(seg(k, Q(F0) - FD, Q(F0) - 0.4)));
+  spread(k, 'po-1', 3, [['n0', 1], ['o1', 0], ['n2', 1], ['o3', 0]]);
+  const F0 = 9.5, fa = Math.max(0.002, ease.inOutCubic(seg(k, Q(F0) - FD, Q(F0) - 0.4)));
   put('po-2', PL2, { x: LX + 150, y: 360, size: 42, color: C.ink, a: fa });
   [0, 1, 2].forEach(i => {
     land(k, 'po-2', 'r' + i, sp('po-1', 'p' + i), H1[i] < 0 ? '-5' : String(H1[i]), F0, { fromTex: String(Math.abs(H1[i])), d: 2.4, silent: i > 0 });
@@ -867,10 +969,10 @@ function poly(t, k) {
   [0, 1, 2].forEach(i => land(k, 'po-3', 'u' + i, [sp('po-2', 'r' + i), sp('po-2', 's' + i)].filter(Boolean), String(Math.abs(HS[i])), G0,
     { fromTex: [String(Math.abs(H1[i])), String(H2[i])], d: 1.8, silent: i > 0 }));
   const N0 = G0 + 5;
-  term('po-t', '二次以内的多项式：$\\mathbb P_2$', 'polynomials of degree ≤ 2', LX, 590, A(k, N0), 'l', 44);
+  term('po-t', '二次以内的多项式：$\\mathbb P_2$', 'polynomials of degree ≤ 2', LX, 590, A(k, N0), 'l', 40);
   const c1 = A(k, N0 + 2.5);
   if (c1 > 0) { put('po-c1', '加完还是二次以内：第 1 条', { x: LX, y: 720, size: 38, weight: 700, color: C.ink2, a: c1 }); tick('po-k1', rEnd('po-c1') + 40, 720, c1); }
-  say(k, [[0, '先看最熟的：二次以内的多项式'], [0.3, '把省略的 0 都写出来，两个多项式相加'], [F0 - 2.4, '常数和常数加，t 的系数和 t 的系数加，t 平方和 t 平方加'],
+  say(k, [[0, '先看最熟的：二次以内的多项式'], [0.3, '两个多项式相加'], [2, '先把省略的 0 补出来，一个一个来'], [F0 - 2.4, '常数和常数加，t 的系数和 t 的系数加，t 平方和 t 平方加'],
     [G0, '算出来，正好是图上紫色那条'], [N0, '所有二次以内的多项式放一起，叫 P₂'], [N0 + 2.5, '两个加起来，次数不会变高，还在 P₂ 里']]);
   frame();
 }
@@ -893,10 +995,10 @@ function poly2(t, k) {
   const PS1 = `$h_1 + h_2 = (${hc('c0', '1')} + ${hc('d0', '0')}) + (${hc('c1', '8')} + ${hc('d1', '2')})t + (${hc('c2', '-5')} + ${hc('d2', '0')})t^2$`;
   put('pp-s', PS1, { x: LX, y: 260, size: 40, color: C.ink, a: sa });
   if (sa > 0) [0, 1, 2].forEach(i => { land(k, 'pp-s', 'c' + i, sp('pb-l1', 'z' + i), String(H1[i]), F0, { fromTex: String(Math.abs(H1[i])), from: K1[1], silent: i > 0 }); land(k, 'pp-s', 'd' + i, sp('pb-l2', 'zz' + i), String(H2[i]), F0, { from: K2[1], silent: true }); });
-  // 交换律：复制一份到下一行，每对数交换位置
+  // 交换律：换一行写，每对数交换位置
   const W0 = F0 + 4, wa = FA(k, W0);
   put('pp-w', `$h_2 + h_1 = (${hc('e0', '0')} + ${hc('f0', '1')}) + (${hc('e1', '2')} + ${hc('f1', '8')})t + (${hc('e2', '0')} + ${hc('f2', '(-5)')})t^2$`, { x: LX, y: 360, size: 40, color: C.ink, a: wa });
-  if (wa > 0) [0, 1, 2].forEach(i => { land(k, 'pp-w', 'f' + i, sp('pp-s', 'c' + i), i === 2 ? '(-5)' : String(H1[i]), W0, { fromTex: String(H1[i]), from: K1[1], arc: 70, silent: i > 0 }); land(k, 'pp-w', 'e' + i, sp('pp-s', 'd' + i), String(H2[i]), W0, { from: K2[1], arc: -40, silent: true }); });
+  if (wa > 0) [0, 1, 2].forEach(i => { land(k, 'pp-w', 'f' + i, sp('pp-s', 'c' + i), i === 2 ? '(-5)' : String(H1[i]), W0, { fromTex: String(H1[i]), from: K1[1], silent: i > 0 }); land(k, 'pp-w', 'e' + i, sp('pp-s', 'd' + i), String(H2[i]), W0, { from: K2[1], silent: true }); });
   const ca = A(k, W0 + 2);
   if (ca > 0) { put('pp-wc', '$1 + 0 = 0 + 1$：普通的数能交换，第 2 条', { x: LX, y: 460, size: 38, weight: 700, color: C.ink2, a: ca }); tick('pp-wk', rEnd('pp-wc') + 40, 460, ca); }
   const R0 = W0 + 5, ra = A(k, R0);
@@ -1034,7 +1136,7 @@ function basis(t, k) {
     cue('ba-b' + i, 'whoosh', e > 0 && k < Q(bk[i]) + 0.3);
   });
   chip('ba-l0', '$1$', px(P, 0.55, 1)[0], px(P, 0.55, 1)[1] - 32, A(k, 1.5), KB[0][1], 32);
-  chip('ba-l1', '$t$', px(P, -0.95, -0.95)[0] + 10, px(P, -0.95, -0.95)[1] + 40, A(k, 2.7), KB[1][1], 32);
+  chip('ba-l1', '$t$', px(P, 1.6, 1.6)[0] + 14, px(P, 1.6, 1.6)[1] + 38, A(k, 2.7), KB[1][1], 32);
   chip('ba-l2', '$t^2$', px(P, -1.12, 1.25)[0], px(P, -1.12, 1.25)[1] - 40, A(k, 3.9), KB[2][1], 32);
   put('ba-h', `$h_1 = ${polyT(H1, 'y')}$`, { x: LX, y: 250, size: 42, color: K1[1], a: A(k, 0.5) });
   const F0 = 7.5, fa = Math.max(0.002, ease.inOutCubic(seg(k, Q(F0) - FD, Q(F0) - 0.3)));
@@ -1043,14 +1145,14 @@ function basis(t, k) {
   // 线性无关：一个组合处处为 0 → 系数全是 0
   const I0 = F0 + 3.5, O1 = I0 + 18, lo = ease.inCubic(seg(k, Q(O1), Q(O1) + 0.9)), dx = -1500 * lo;
   const z = A(k, I0);
-  if (z > 0) { ctx.save(); ctx.globalAlpha = z; ctx.strokeStyle = C.ink; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(...px(P, -1.3, 0)); ctx.lineTo(...px(P, 1.85, 0)); ctx.stroke(); ctx.strokeStyle = KG[0]; ctx.lineWidth = 10; ctx.stroke(); ctx.restore(); }
+  if (z > 0) { ctx.save(); ctx.globalAlpha = z; ctx.strokeStyle = C.ink; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(...px(P, -1.3, 0)); ctx.lineTo(...px(P, 1.85, 0)); ctx.stroke(); ctx.strokeStyle = C.mid; ctx.lineWidth = 10; ctx.stroke(); ctx.restore(); }
   if (lo < 1) {
     put('ba-i', '$c_0\\cdot 1 + c_1 t + c_2 t^2 = 0$<span style="font-size:0.8em">（每个 $t$ 都成立）</span>', { x: LX + dx, y: 450, size: 40, color: C.ink, a: z });
     const subs = [[0, I0 + 3.5, `代 $t = ${hc('t', '0')}$：$c_0 = 0$`], [1, I0 + 7.5, `代 $t = ${hc('t', '1')}$：$c_1 + c_2 = 0$`], [-1, I0 + 11.5, `代 $t = ${hc('t', '-1')}$：$-c_1 + c_2 = 0$`]];
     subs.forEach(([tv, k0, s], i) => {
       const da = A(k, k0 - 2.5, 0.3), y = 540 + i * 90;
       dotAt(px(P, tv, 0), C.red, 10, da);
-      chip('ba-d' + i, `$t = ${tv}$`, px(P, tv, 0)[0] + (tv === 0 ? 50 : 0), px(P, tv, 0)[1] + (tv === 0 ? -40 : 44), da * (1 - lo), C.ink2, 30);
+      chip('ba-d' + i, `$t = ${tv}$`, px(P, tv, 0)[0] + (tv === 0 ? 62 : 0), px(P, tv, 0)[1] + 44, da * (1 - lo), C.ink2, 30); if (da * (1 - lo) > 0.01 && tv) hide('batl' + tv);
       put('ba-s' + i, s, { x: LX + dx, y, size: 40, color: C.ink, a: FA(k, k0) });
       if (k >= Q(k0) - FD) land(k, 'ba-s' + i, 't', ctr('ba-d' + i, 22), String(tv), k0, { from: C.ink2, d: 1.6 });
     });
@@ -1058,9 +1160,10 @@ function basis(t, k) {
     cue('ba-lo', 'whoosh', lo > 0 && k < Q(O1) + 0.3);
   }
   const N0 = O1 + 1;
-  term('ba-li', '只有系数全是 0 才行：$1, t, t^2$ 线性无关', 'linearly independent', LX, 470, A(k, N0), 'l', 42);
-  put('ba-sp', '任何 $a + bt + ct^2$ 都是它们的组合：张成 $\\mathbb P_2$', { x: LX, y: 610, size: 38, weight: 700, color: C.ink, a: A(k, N0 + 3) });
-  term('ba-b', '$\\mathcal B = \\{1, t, t^2\\}$ 是 $\\mathbb P_2$ 的一组基', 'basis', LX, 720, A(k, N0 + 6), 'l', 44);
+  put('ba-l0t', '只有系数全是 0 才行', { x: LX, y: 440, size: 38, weight: 700, color: C.ink, a: A(k, N0) });
+  term('ba-li', '$1, t, t^2$ 线性无关', 'linearly independent', LX, 530, A(k, N0 + 0.8), 'l', 42);
+  put('ba-sp', '任何 $a + bt + ct^2$ 都是它们的组合：张成 $\\mathbb P_2$', { x: LX, y: 620, size: 38, weight: 700, color: C.ink, a: A(k, N0 + 3) });
+  term('ba-b', '$\\mathcal B = \\{1, t, t^2\\}$ 是 $\\mathbb P_2$ 的一组基', 'basis', LX, 710, A(k, N0 + 6), 'l', 44);
   say(k, [[0, '每条抛物线都能拆成几块积木'], [1.5, '三块积木：常数 1，t，还有 t 平方'],
     [F0 - 2, '球的轨迹就是：1 份常数，8 份 t，负 5 份 t 平方'],
     [I0, '这三块积木线性无关吗？假设某个组合处处都等于 0'], [I0 + 1, '在图上挑几个时刻代进去'], [I0 + 3.5, '代 t 等于 0，后两项都没了：c₀ 等于 0'],
@@ -1076,25 +1179,26 @@ function coord(t, k) {
   const F0 = 3, fa = Math.max(0.002, ease.inOutCubic(seg(k, Q(F0) - FD, Q(F0) - 0.3)));
   put('co-v', `$[\\mathbf h_1]_{\\mathcal B} = ${vecT(H1, 'v')}$`, { x: LX, y: 420, size: 44, color: C.ink, a: k >= Q(F0) - FD ? fa : 0 });
   if (k >= Q(F0) - FD) [0, 1, 2].forEach(i => land(k, 'co-v', 'v' + i, sp('co-h', 'w' + i), String(H1[i]), F0, { fromTex: String(Math.abs(H1[i])), d: 2.2, silent: i > 0, from: K1[1] }));
-  ['初始高度（米）', '初速度（米/秒）', '重力那一项'].forEach((s, i) => { const p = sp('co-v', 'v' + i); if (p) put('co-lb' + i, s, { x: p[0] + 70, y: p[1], size: 30, weight: 700, color: C.ink2, a: A(k, F0 + 1.5 + i * 0.9) }); });
+  ['初始高度（米）', '初速度（米/秒）', '重力那一项'].forEach((s, i) => { const p = sp('co-v', 'v' + i); if (p) put('co-lb' + i, s, { x: (boxOf('co-v')?.x1 ?? p[0] + 50) + 24, y: p[1], size: 30, weight: 700, color: C.ink2, a: A(k, F0 + 1.5 + i * 0.9) }); });
   term('co-t', '坐标映射：$\\mathbf h \\mapsto [\\mathbf h]_{\\mathcal B}$', 'coordinate mapping', LX, 620, A(k, F0 + 5.5), 'l', 44);
   // 右边：电梯里的球 —— 先加再取坐标 = 先取坐标再加（同一组数，不算出来）
   const S0 = F0 + 8;
   put('co-h2', `$h_2 = ${polyT(H2, 'q', true)}$`, { x: 1000, y: 250, size: 44, color: K2[1], a: A(k, S0) });
   const L1 = S0 + 2, a1 = FA(k, L1);
-  put('co-s', `$[\\mathbf h_1 + \\mathbf h_2]_{\\mathcal B} = ${vecT([hc('s0', '1') + ' + ' + hc('t0', '0'), hc('s1', '8') + ' + ' + hc('t1', '2'), hc('s2', '-5') + ' + ' + hc('t2', '0')], 'sx')}$`, { x: 1000, y: 410, size: 40, color: C.ink, a: a1 });
+  put('co-s', `$[\\mathbf h_1 + \\mathbf h_2]_{\\mathcal B} = ${vecT([hc('s0', '1') + ' + ' + hc('t0', '0'), hc('s1', '8') + ' + ' + hc('t1', '2'), hc('s2', '-5') + ' + ' + hc('t2', '0')], 'sx')}$`, { x: 1000, y: 400, size: 40, color: C.ink, a: a1 });
   if (a1 > 0) [0, 1, 2].forEach(i => { land(k, 'co-s', 's' + i, sp('co-v', 'v' + i), String(H1[i]), L1, { from: K1[1], silent: i > 0 }); land(k, 'co-s', 't' + i, sp('co-h2', 'q' + i), String(H2[i]), L1, { from: K2[1], silent: true }); });
   const L2 = L1 + 4, a2 = FA(k, L2);
-  put('co-s2', `$= ${vecT(H1.map((v, i) => hc('x' + i, String(v))), 'xx')} + ${vecT(H2.map((v, i) => hc('y' + i, String(v))), 'yy')} = [\\mathbf h_1]_{\\mathcal B} + [\\mathbf h_2]_{\\mathcal B}$`, { x: 1060, y: 560, size: 40, color: C.ink, a: a2 });
+  put('co-s2', `$= ${vecT(H1.map((v, i) => hc('x' + i, String(v))), 'xx')} + ${vecT(H2.map((v, i) => hc('y' + i, String(v))), 'yy')} = [\\mathbf h_1]_{\\mathcal B} + [\\mathbf h_2]_{\\mathcal B}$`, { x: 1060, y: 570, size: 40, color: C.ink, a: a2 });
   if (a2 > 0) [0, 1, 2].forEach(i => { land(k, 'co-s2', 'x' + i, sp('co-s', 's' + i), String(H1[i]), L2, { from: K1[1], silent: i > 0 }); land(k, 'co-s2', 'y' + i, sp('co-s', 't' + i), String(H2[i]), L2, { from: K2[1], silent: true }); });
   const sa = A(k, L2 + 2);
-  if (sa > 0) { put('co-sc', '先加再取坐标 = 先取坐标再加', { x: 1000, y: 690, size: 36, weight: 700, color: C.ink2, a: sa }); tick('co-sk', rEnd('co-sc') + 40, 690, sa); }
+  if (sa > 0) { put('co-sc', '先加再取坐标 = 先取坐标再加', { x: 1000, y: 705, size: 36, weight: 700, color: C.ink2, a: sa }); tick('co-sk', rEnd('co-sc') + 40, 705, sa); }
   // 数乘：每个系数都乘 2
   const L3 = L2 + 5, a3 = FA(k, L3);
-  put('co-c', `$[2\\mathbf h_1]_{\\mathcal B} = ${vecT(H1.map((v, i) => '2\\cdot ' + hc('m' + i, v < 0 ? '(' + v + ')' : String(v))), 'mm')} = 2\\,${vecT(H1.map((v, i) => hc('n' + i, String(v))), 'nn')}$`, { x: LX, y: 800, size: 38, color: C.ink, a: a3 });
+  put('co-c', `$[2\\mathbf h_1]_{\\mathcal B} = ${vecT(H1.map((v, i) => '2\\cdot ' + hc('m' + i, v < 0 ? '(' + v + ')' : String(v))), 'mm')}$`, { x: LX, y: 800, size: 38, color: C.ink, a: a3 });
   if (a3 > 0) [0, 1, 2].forEach(i => { land(k, 'co-c', 'm' + i, sp('co-v', 'v' + i), H1[i] < 0 ? '(' + H1[i] + ')' : String(H1[i]), L3, { fromTex: String(H1[i]), from: K1[1], silent: i > 0 }); });
   const L4 = L3 + 4, a4 = FA(k, L4);
-  if (a4 > 0) [0, 1, 2].forEach(i => land(k, 'co-c', 'n' + i, sp('co-c', 'm' + i), String(H1[i]), L4, { fromTex: H1[i] < 0 ? '(' + H1[i] + ')' : String(H1[i]), from: K1[1], silent: i > 0 }));
+  if (a4 > 0) put('co-c2', `$= 2\\,${vecT(H1.map((v, i) => hc('n' + i, String(v))), 'nn')}$`, { x: (boxOf('co-c')?.x1 ?? 560) + 14, y: 800, size: 38, color: C.ink, a: a4 }); else hide('co-c2');
+  if (a4 > 0) [0, 1, 2].forEach(i => land(k, 'co-c2', 'n' + i, sp('co-c', 'm' + i), String(H1[i]), L4, { fromTex: H1[i] < 0 ? '(' + H1[i] + ')' : String(H1[i]), from: K1[1], silent: i > 0 }));
   term('co-lin', '换成别的也一样：坐标映射是线性的', 'linear', 1000, 820, A(k, L4 + 2), 'l', 38);
   say(k, [[0, '有了基，每个多项式都能翻译成一列数'], [F0 - 2.2, '三个系数一起飞过去：这叫 h₁ 相对于基 B 的坐标'],
     [F0 + 1.5, '1 是初始高度，8 是初速度，负 5 是重力那一项'], [F0 + 5.5, '把每个向量送到它的坐标，这个对应叫坐标映射'],
@@ -1106,7 +1210,7 @@ function coord(t, k) {
 }
 /** 右上角的小示意：ℙ₂ → ℝ³（4 个点） */
 const DPT = [[0.3, 0.3], [0.7, 0.25], [0.35, 0.72], [0.72, 0.68]];
-function boxes2(key, X, Y, a, link = 0, sz = [220, 200], cols = [K1[0], K2[0], KS[0], KB[2][0]], rlab = '$\\mathbb R^3$') {
+function boxes2(key, X, Y, a, link = 0, sz = [220, 200], cols = [K1[0], K2[0], KS[0], KM[0]], rlab = '$\\mathbb R^3$') {
   if (a <= 0.001) return;
   const [w, h] = sz, gap = 120;
   [[X, '$\\mathbb P_2$'], [X + w + gap, rlab]].forEach(([x, lab], b) => {
@@ -1155,7 +1259,7 @@ function dim2(t, k) {
   // 函数空间：尖峰函数
   const S0 = 7.5;
   axesP(PSp, A(k, S0), 'sp', { tlab: [1, 2, 3, 4, 5], hlab: 1, tstep: 1 });
-  const KC5 = [K1, K2, KS, KB[1], KB[2]];
+  const KC5 = [K1, K1, K1, K1, K1];
   for (let j = 1; j <= 5; j++) {
     const a = A(k, S0 + 1 + (j - 1) * 0.6); if (a <= 0) continue;
     const p = px(PSp, j, 0), q = px(PSp, j, a);
@@ -1174,7 +1278,7 @@ function dim2(t, k) {
   put('dj-d3', '维数 $\\infty$', { x: 860, y: 580, size: 38, weight: 900, color: C.orangeD, a: A(k, S0 + 11) });
   say(k, [[0, '其他空间也一样，数一数基'], [0.5, 'P₂ 是 3'], [2, 'n 次以内的多项式，有 n 加 1 块积木'], [4, '2 乘 2 的矩阵，四个格子各放一个 1：维数是 4'],
     [S0, '那所有函数呢？'], [S0 + 1, '做一种尖峰函数：只在第 k 秒等于 1，其他时刻都是 0'], [S0 + 5, '假设它们的某个组合处处为 0'],
-    [S0 + 7.5, '代 t 等于 k，别的尖峰都是 0，只剩 c_k：所以每个系数都是 0'],
+    [S0 + 7.5, '代 t 等于 k，别的尖峰都是 0，只剩第 k 个系数：它只能是 0'],
     [S0 + 11, '要多少个无关的都有。如果维数是有限的 d，d 加 1 个就一定相关，矛盾：函数空间是无限维的']]);
   frame();
 }
@@ -1311,6 +1415,7 @@ function drawShot(s, t) {
   ctx = ctx1; LAYER = 1;
   ctx1.save(); ctx2.save();
   CURSHOT = s.id;
+  document.querySelectorAll('[style*="visibility: hidden"]').forEach(e => { e.style.visibility = ''; });   // __visreset：上一帧飞行时藏起来的格子先放出来，拖进度条也不会丢字
   SCENES[s.id](t, (t - s.t0) / UNIT, s);
   ctx1.restore(); ctx2.restore();
   COMPAT = () => null;
