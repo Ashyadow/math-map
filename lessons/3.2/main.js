@@ -330,7 +330,9 @@ function land(k, key, cls, src, texes, k0, o = {}) {
     const fm = ft !== tx ? fly(kk + 'f', ft, sz, fromC) : null;
     const srcOff = (fm || fly(kk, tx, sz, fromC)).off;
     const gsx = p.node ? p[0] + srcOff[0] : p[0], gsy = p.node ? p[1] + srcOff[1] : p[1];   // 起点字形中心
-    const gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 34) * Math.sin(Math.PI * e);
+    // 直线飞（Ethan 2026-12-26）；路上有字挡着时才用 o.via = [[x1,y1],[x2,y2]] 绕过去（三次贝塞尔）
+    let gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 0) * Math.sin(Math.PI * e);
+    if (o.via) { const [c1, c2] = o.via, f = 1 - e; gx = f * f * f * gsx + 3 * f * f * e * c1[0] + 3 * f * e * e * c2[0] + e * e * e * t.x; gy = f * f * f * gsy + 3 * f * f * e * c1[1] + 3 * f * e * e * c2[1] + e * e * e * t.y; }
     const ma = i >= T.length ? 1 - seg(e, 0.55, 0.92) : 1;           // 合并：多出来的几份快到时淡掉，只留一份落地，不糊成一团
     // 起飞时是源头的字，飞到最高点附近很快换成目标的字（换的那一下很短，还带一点放大，不会半透明糊着）
     const mi = fm ? ease.outCubic(seg(e, 0.4, 0.55)) : 1, mo = fm ? 1 - seg(e, 0.35, 0.5) : 0;
@@ -866,7 +868,7 @@ function basic(t, k) {
   L('ba-0', `随便指定：$\\mathbf{e}_1 \\to \\mathbf{w}_1$，$\\mathbf{e}_2 \\to \\mathbf{w}_2$`, 290, A(k, 0), { size: 42 });
   L('ba-1', `有这样的线性变换吗？有几个？`, 380, A(k, 0), { size: 38, weight: 700, color: C.ink2 });
   const nb = L('ba-2', `存在：$B = \\begin{bmatrix} \\mathbf{w}_1 & \\mathbf{w}_2 \\end{bmatrix} ${hc('e', '= ' + m22(hcc('p', C.cyanD, 2), hcc('q', C.violetD, -1), hcc('r', C.cyanD, 1), hcc('s', C.violetD, 2)))}$`, 520, A(k, 10), { size: 40 });
-  if (nb) { boxIn('ba-2', 'e', k, Q(12) - FD, Q(12) - FD + 0.6); flyMany(k, 'ba-2', [['p', 'ba-w1', 'a', '2'], ['r', 'ba-w1', 'b', '1'], ['q', 'ba-w2', 'a', '-1'], ['s', 'ba-w2', 'b', '2']], 12, 30, { arc: 60 }); }
+  if (nb) { boxIn('ba-2', 'e', k, Q(12) - FD, Q(12) - FD + 0.6); flyMany(k, 'ba-2', [['p', 'ba-w1', 'a', '2'], ['r', 'ba-w1', 'b', '1'], ['q', 'ba-w2', 'a', '-1'], ['s', 'ba-w2', 'b', '2']], 12, 30); }
   L('ba-2n', `$B\\mathbf{x}$ 是矩阵变换，所以线性；$B\\mathbf{e}_1 = \\mathbf{w}_1$，$B\\mathbf{e}_2 = \\mathbf{w}_2$`, 610, A(k, 14), { size: 32, weight: 700, color: C.ink2 });
   L('ba-3', `唯一：任何这样的 $T$ 都有 $T(\\mathbf{x}) = x_1\\mathbf{w}_1 + x_2\\mathbf{w}_2 = B\\mathbf{x}$`, 720, A(k, 16), { size: 34, weight: 700 });
   L('ba-4', `${TM('两根箭头的去处，决定整个线性变换')}`, 840, A(k, 19.5), { size: 40, weight: 900 });
@@ -930,23 +932,23 @@ function test1(t, k) {
   const cu = C.cyanD, cvv = C.violetD;
   const ys = [285, 365, 450, 530, 610, 695, 780, 858];
   const R = (i, a, html, o = {}) => L('t1-' + i, html, ys[i], a, { size: 34, weight: 700, ...o });
-  R(0, A(k, 0), `${TM('单射')} $\\iff$ $A\\mathbf{x} = \\mathbf{0}$ 只有零解`, { size: 42, weight: 900 });
+  R(0, A(k, 0), `${TM('单射')}：没有两个点撞到同一处。用矩阵怎么看出来？`, { size: 40, weight: 900 });
   // 投影：(2, 1)、(2, 3) 撞到 (2, 0)
   R(1, A(k, 2.5), `投影 $A = ${m22(1, 0, 0, 0)}$：$A${pt(hc('a', col(cu, 2)), hc('b', col(cu, 1)))} = A${pt(hc('c', col(cvv, 2)), hc('d', col(cvv, 3)))} = ${pt(2, 0)}$`);
   // 相减：A(2−2, 1−3) = (2,0) − (2,0) = 0
   const n2 = R(2, fA(k, 6.5), `$A${pt(`${hcc('p', cu, 2)} - ${hcc('q', cvv, 2)}`, `${hcc('r', cu, 1)} - ${hcc('s', cvv, 3)}`)} ${hc('e', `= ${pt(2, 0)} - ${pt(2, 0)} = \\mathbf{0}`)}$`, { x: LX + 40 });
-  if (n2) { flyMany(k, 't1-2', [['p', 't1-1', 'a', '2'], ['q', 't1-1', 'c', '2'], ['r', 't1-1', 'b', '1'], ['s', 't1-1', 'd', '3']], 6.5, 34, { arc: 50 }); stepIn('t1-2', 'e', k, 8.5); }
+  if (n2) { flyMany(k, 't1-2', [['p', 't1-1', 'a', '2'], ['q', 't1-1', 'c', '2'], ['r', 't1-1', 'b', '1'], ['s', 't1-1', 'd', '3']], 6.5, 34); stepIn('t1-2', 'e', k, 8.5); }
   R(3, A(k, 10.5), `$${pt('2 - 2', '1 - 3')} = ${pt(0, -2)} \\neq \\mathbf{0}$：$A\\mathbf{x} = \\mathbf{0}$ 有非零解`, { x: LX + 40 });
   R(4, A(k, 13), `反过来：有非零解 $\\mathbf{x}$，它和 $\\mathbf{0}$ 都被送到 $\\mathbf{0}$，撞车`, { x: LX + 40 });
-  R(5, A(k, 16), `只有零解 $\\iff$ 没有自由变量 $\\iff$ ${TM('每一列都有主元')}`, { size: 36, weight: 900, color: C.orangeD });
-  R(6, A(k, 19.5), `${TM('满射')} $\\iff$ $A\\mathbf{x} = \\mathbf{b}$ 对每个 $\\mathbf{b}$ 都有解 $\\iff$ ${TM('每一行都有主元')}`, { size: 36, weight: 900 });
-  R(7, A(k, 23), `某行没主元：化简后这行全是 0，右边凑成 1，就是 $0 = 1$，打不中`, { size: 32, color: C.ink2 });
-  say(k, [[0, '怎么一眼判断单射？先看：单射等价于 A x 等于 0 只有零解'], [2.5, '还是投影：(2, 1) 和 (2, 3) 撞到了同一个 (2, 0)'],
+  if (R(5, A(k, 16), `所以：${TM('单射')} $\\iff$ $A\\mathbf{x} = \\mathbf{0}$ 只有零解 <span class="s-f1">$\\iff$ 没有自由变量</span> <span class="s-f2">$\\iff$ ${TM('每一列都有主元')}</span>`, { size: 36, weight: 900, color: C.orangeD })) { stepIn('t1-5', 'f1', k, 17.5); stepIn('t1-5', 'f2', k, 19); }
+  R(6, A(k, 22.5), `${TM('满射')} $\\iff$ $A\\mathbf{x} = \\mathbf{b}$ 对每个 $\\mathbf{b}$ 都有解 $\\iff$ ${TM('每一行都有主元')}`, { size: 36, weight: 900 });
+  R(7, A(k, 26), `某行没主元：化简后这行全是 0，右边凑成 1，就是 $0 = 1$，打不中`, { size: 32, color: C.ink2 });
+  say(k, [[0, '单射就是没有两个点撞车。用矩阵怎么一眼看出来？'], [2.5, '还是投影：(2, 1) 和 (2, 3) 撞到了同一个 (2, 0)'],
     [6.5, '把两个点相减再乘 A：矩阵变换是线性的，可以拆开'], [8.5, '两个结果一样，相减就是 0'], [10.5, '可 (0, 负 2) 不是 0：A x 等于 0 有了非零解'],
     [13, '反过来，有非零解，它就和 0 撞到同一个点：不是单射'], [14.5, '换成别的矩阵、别的两个点，每一步都一样'],
-    [16, '只有零解，就是没有自由变量：自由变量能随便取，就会有非零解。也就是每一列都有主元'],
-    [19.5, '满射就是每个 b 都打得中，也就是 A x 等于 b 总有解'],
-    [23, '每行都有主元，就不会出现 0 等于非零数；某行没有主元，右边凑个 1，就打不中了']]);
+    [16, '所以：单射，正好就是 A x 等于 0 只有零解'], [17.5, '只有零解，就是没有自由变量：自由变量能随便取，就会有非零解'], [19, '没有自由变量，就是每一列都有主元'],
+    [22.5, '满射就是每个 b 都打得中，也就是 A x 等于 b 总有解'],
+    [26, '每行都有主元，就不会出现 0 等于非零数；某行没有主元，右边凑个 1，就打不中了']]);
   frame();
 }
 /** 3.2.4 用起来：镜子、投影，再看两个形状不一样的矩阵 */
@@ -964,19 +966,37 @@ function test2(t, k) {
     const a = A(k, k0);
     L('t2-n' + i, name, 290, a, { x: XS[i], size: 34, weight: 900 });
     L('t2-s' + i, sub, 340, a, { x: XS[i], size: 28, weight: 700, color: C.ink2 });
-    if (red) { const sw = MT(k, k0 + 1.5, 1.6); PIV('t2-m' + i, sw >= 1 ? red : rows, sw >= 1 ? piv : [], Y + 20, a, 1, XS[i]); if (k >= Q(k0 + 1.5) && k < Q(k0 + 1.5) + 0.3) cue('t2-sw' + i, 'whoosh'); L('t2-r' + i, '交换两行', Y + 150, a * (sw > 0 ? 1 : 0), { x: XS[i], size: 26, weight: 700, color: C.ink2 }); }
+    let vk = k0 + 3;
+    if (red) {
+      // 交换两行（先复制再变形）：原矩阵留着，右边写新矩阵；先把第 2 行直线飞到新矩阵第 1 行，落地后再把第 1 行飞到第 2 行（两批不同时飞，路线不交叉）
+      const KS = k0 + 4, K2 = k0 + 5, st = Q(KS) - FD, X2 = XS[i] + 190;
+      PIV('t2-o' + i, rows, [], Y + 20, a, 0, XS[i]);
+      const ea = easeIO(seg(k, st, st + 0.6));
+      L('t2-r' + i, '交换两行 $\\longrightarrow$', Y + 150, ea, { x: XS[i] + 40, size: 26, weight: 700, color: C.ink2 });   // 箭头放在下面，不挡飞行路线
+      if (k >= st) {
+        PIV('t2-m' + i, red, [], Y + 20, ea, 0, X2);
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) {
+          const sq = slots('t2-o' + i, `p${1 - r}${c}`)[0], tq = slots('t2-m' + i, `p${r}${c}`)[0];
+          // 第 1 列的数直线飞会压过原矩阵第 2 列的数：从下面（往上走的）或上面（往下走的）绕开，再从两矩阵之间平着进去
+          const via = c === 0 && sq && tq ? [[sq.x + 30, sq.y + (r === 0 ? 70 : -70)], [tq.x - 90, tq.y]] : undefined;
+          land(k, 't2-m' + i, `p${r}${c}`, sq ? [sq.x, sq.y] : 0, String(red[r][c]), r === 0 ? KS : K2, { size: 40, silent: c > 0, via });
+        }
+      }
+      piv.forEach(([pr_, pc], j) => { const s2 = slots('t2-m' + i, `p${pr_}${pc}`)[0], ra = A(k, K2 + 1 + j); if (s2 && ra > 0) ring(s2.x, s2.y, 22, C.red, ra, 4); cue(`t2-pv${i}${j}`, 'pop', k >= Q(K2 + 1 + j) && k < Q(K2 + 1 + j) + 0.3); });
+      vk = K2 + 3.5;
+    }
     else PIV('t2-m' + i, rows, piv, Y + 20, a, A(k, k0 + 1.5), XS[i]);
-    const va = A(k, k0 + 3);
+    const va = A(k, vk);
     verdict.forEach((v, j) => L(`t2-v${i}${j}`, v, 700 + j * 80, va, { x: XS[i], size: 32, weight: 900, color: v.includes('✓') ? C.greenD : C.redD }));
   };
   col(0, 0, '镜子', [[0, 1], [1, 0]], [[1, 0], [0, 1]], [[0, 0], [1, 1]], ['单射 ✓', '满射 ✓'], '$\\mathbb{R}^2 \\to \\mathbb{R}^2$');
-  col(1, 5, '投影', [[1, 0], [0, 0]], null, [[0, 0]], ['单射 ✗', '满射 ✗'], '$\\mathbb{R}^2 \\to \\mathbb{R}^2$');
-  col(2, 10, '平面放进空间', [[1, 0], [0, 1], [0, 0]], null, [[0, 0], [1, 1]], ['单射 ✓', '满射 ✗'], '$\\mathbb{R}^2 \\to \\mathbb{R}^3$');
-  col(3, 15, '空间压到地面', [[1, 0, 0], [0, 1, 0]], null, [[0, 0], [1, 1]], ['单射 ✗', '满射 ✓'], '$\\mathbb{R}^3 \\to \\mathbb{R}^2$');
-  say(k, [[0, '镜子的标准矩阵'], [1.5, '交换两行就化简好了：每行每列都有主元'], [3, '既是单射又是满射，和刚才看到的一样'],
-    [5, '投影：第二行、第二列都没有主元'], [8, '两样都不是，也和刚才一样'],
-    [10, '把平面放进三维空间：两列都有主元，是单射'], [13, '第三行没有主元：空间里大部分点打不中，不是满射'],
-    [15, '把空间压到地面：两行都有主元，是满射'], [18, '第三列没有主元：上下一串点撞到同一个影子，不是单射']]);
+  col(1, 10, '投影', [[1, 0], [0, 0]], null, [[0, 0]], ['单射 ✗', '满射 ✗'], '$\\mathbb{R}^2 \\to \\mathbb{R}^2$');
+  col(2, 15, '平面放进空间', [[1, 0], [0, 1], [0, 0]], null, [[0, 0], [1, 1]], ['单射 ✓', '满射 ✗'], '$\\mathbb{R}^2 \\to \\mathbb{R}^3$');
+  col(3, 20, '空间压到地面', [[1, 0, 0], [0, 1, 0]], null, [[0, 0], [1, 1]], ['单射 ✗', '满射 ✓'], '$\\mathbb{R}^3 \\to \\mathbb{R}^2$');
+  say(k, [[0, '镜子的标准矩阵'], [1.5, '先把两行交换一下'], [4, '第二行换到上面'], [5, '第一行换到下面'], [6, '化简好了：第一个主元'], [7, '第二个主元。每行每列都有主元'], [8.5, '既是单射又是满射，和刚才看到的一样'],
+    [10, '投影：第二行、第二列都没有主元'], [13, '两样都不是，也和刚才一样'],
+    [15, '把平面放进三维空间：两列都有主元，是单射'], [18, '第三行没有主元：空间里大部分点打不中，不是满射'],
+    [20, '把空间压到地面：两行都有主元，是满射'], [23, '第三列没有主元：上下一串点撞到同一个影子，不是单射']]);
   frame();
 }
 

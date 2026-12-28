@@ -19,7 +19,7 @@ async function waitForPicture() {
 }
 
 async function findAudio(explicit) {
-  const candidates = explicit ? [explicit] : ['audio/music.mp3'];
+  const candidates = explicit ? [explicit] : ['audio/music.m4a'];
   for (const candidate of candidates) {
     const url = localAudio(candidate);
     const response = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => null);

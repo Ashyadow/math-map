@@ -330,7 +330,9 @@ function land(k, key, cls, src, texes, k0, o = {}) {
     const fm = ft !== tx ? fly(kk + 'f', ft, sz, fromC) : null;
     const srcOff = (fm || fly(kk, tx, sz, fromC)).off;
     const gsx = p.node ? p[0] + srcOff[0] : p[0], gsy = p.node ? p[1] + srcOff[1] : p[1];   // 起点字形中心
-    const gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 34) * Math.sin(Math.PI * e);
+    // 直线飞（Ethan 2026-12-26）；路上有字挡着时才用 o.via = [[x1,y1],[x2,y2]] 绕过去（三次贝塞尔）
+    let gx = lerp(gsx, t.x, e), gy = lerp(gsy, t.y, e) - (o.arc ?? 0) * Math.sin(Math.PI * e);
+    if (o.via) { const [c1, c2] = o.via, f = 1 - e; gx = f * f * f * gsx + 3 * f * f * e * c1[0] + 3 * f * e * e * c2[0] + e * e * e * t.x; gy = f * f * f * gsy + 3 * f * f * e * c1[1] + 3 * f * e * e * c2[1] + e * e * e * t.y; }
     const ma = i >= T.length ? 1 - seg(e, 0.55, 0.92) : 1;           // 合并：多出来的几份快到时淡掉，只留一份落地，不糊成一团
     // 起飞时是源头的字，飞到最高点附近很快换成目标的字（换的那一下很短，还带一点放大，不会半透明糊着）
     const mi = fm ? ease.outCubic(seg(e, 0.4, 0.55)) : 1, mo = fm ? 1 - seg(e, 0.35, 0.5) : 0;
@@ -765,7 +767,7 @@ function rule(t, k) {
   }
   // 点被送过去：沿弧线走，身后留一道虚线
   if (mu > 0) {
-    const p0 = P(pl, U0), p1 = P(pl, TU0), q = [lerp(p0[0], p1[0], mu), lerp(p0[1], p1[1], mu) - 60 * Math.sin(Math.PI * mu)];
+    const p0 = P(pl, U0), p1 = P(pl, TU0), q = [lerp(p0[0], p1[0], mu), lerp(p0[1], p1[1], mu)];
     dashT(p0, q, C.goldD, 1); dot2(pl, U0, C.cyan, 1); dotAt(q, C.gold, 10, 1);
     moveCue('ru-mv', k, 7);
   }
@@ -815,12 +817,12 @@ function range(t, k) {
   // 第一个坐标：x₁ + 2 = −1 → 2 移过去变号 → x₁ = −1 − 2 = −3
   const n3 = L('ra-e3', `$x_1 + ${hcc('h2', C.goldD, '2')} = ${hcc('h1', C.goldD, '-1')} ${hc('imp', '\\;\\Rightarrow\\; x_1 =')} ${hcc('g1', C.goldD, '-1')} ${hcc('g2', C.goldD, '-\\,2')} ${hc('g3', '= ' + col(C.cyanD, '-3'))}$`, 650, fA(k, 19.5), { size: 46 });
   if (n3) { flyS(k, 'ra-e3', 'h2', 'ra-e2', 'f2', '2', 19.5, { size: 46 }); flyS(k, 'ra-e3', 'h1', 'ra-e', 'e1', '-1', 19.5, { size: 46, silent: true });
-    stepIn('ra-e3', 'imp', k, 21.5); flyS(k, 'ra-e3', 'g1', 'ra-e3', 'h1', '-1', 23.5, { size: 46 }); flyS(k, 'ra-e3', 'g2', 'ra-e3', 'h2', '-\\,2', 23.5, { size: 46, fromTex: '+2', silent: true, arc: 60 });
+    stepIn('ra-e3', 'imp', k, 21.5); flyS(k, 'ra-e3', 'g1', 'ra-e3', 'h1', '-1', 23.5, { size: 46 }); flyS(k, 'ra-e3', 'g2', 'ra-e3', 'h2', '-\\,2', 23.5, { size: 46, fromTex: '+2', silent: true });
     stepIn('ra-e3', 'g3', k, 25.5); }
   // 从 (−3, 2) 出发，正好打中 (−1, 2)
   const fa = A(k, 27.5, 0.4), fu = MT(k, 28.5, 1.6);
   if (fa > 0) {
-    const p0 = P(pl, BP), p1 = P(pl, BT), q = [lerp(p0[0], p1[0], fu), lerp(p0[1], p1[1], fu) - 50 * Math.sin(Math.PI * fu)];
+    const p0 = P(pl, BP), p1 = P(pl, BT), q = [lerp(p0[0], p1[0], fu), lerp(p0[1], p1[1], fu)];
     dot2(pl, BP, C.cyan, fa); lab2('ra-x', pl, BP, `$(${col(C.cyanD, '-3')},\\ ${col(C.goldD, '2')})$`, C.cyanD, fa, [-10, 44]);
     if (fu > 0) { dashT(p0, q, C.goldD, 1); dotAt(q, C.gold, 9, 1); }
     moveCue('ra-mv', k, 28.5); cue('ra-hit', 'ding', fu >= 1 && k < Q(28.5) + 1.9);
@@ -841,57 +843,66 @@ const A1 = [1, 0], A2 = [1, 1];
 function matT(t, k) {
   bgManga(); BIG(); head('mt', '— 3.1.2');
   const pl = PLM;
-  const GK = 30.5, gu = MT(k, GK, 2.6);
+  const GK = 38.5, gu = MT(k, GK, 2.6);
   planeBg(pl, lerpM(I2, SH, gu), 1); axLab(pl);
   shapeF(pl, lerpM(I2, SH, gu), A(k, GK, 0.5));
   moveCue('mt-g', k, GK);
-  const ex = A(k, 1.5);
-  const ln1 = `${hc('p', '1')}\\,x_1 + ${hc('q', '1')}\\,x_2`, ln2 = `${hc('r', '0')}\\,x_1 + ${hc('s', '1')}\\,x_2`;
-  L('mt-r', `$T(\\mathbf{x}) = ${cv(ex > 0 ? ln1 : 'x_1 + x_2', ex > 0 ? ln2 : 'x_2')}$`, 330, A(k, 0), { size: 46 });
-  if (ex > 0) ['p', 'q', 'r', 's'].forEach(c => slots('mt-r', c).forEach(el => { el.el.style.opacity = ex; el.el.style.color = C.ink2; }));
-  const ma = k >= Q(4.5) - FD ? 1 : 0;
-  const mn = L('mt-m', `$= ${hc('br', m22(hcc('m0', C.ink2, '1'), hcc('m1', C.ink2, '1'), hcc('m2', C.ink2, '0'), hcc('m3', C.ink2, '1')))}\\,${hc('xx', cv('x_1', 'x_2'))}$`, 330, ma, { x: 560, size: 46 });
+  // 补上省略的 1 和 0：先把每一项挪到新位置（直线滑过去），再一拍一个长出 1、1、0 x₁ +、1
+  const KS = 3.5, KP = [5, 6, 7.5, 8.5], slid = k >= Q(KS) - FD, fd = easeIO(seg(k, Q(KS) - FD, Q(KS) - FD + 0.6));
+  L('mt-r0', `$T(\\mathbf{x}) = ${hc('ob', cv(`${hc('o1', 'x_1')} ${hc('op', '+')} ${hc('o2', 'x_2')}`, hc('o3', 'x_2')))}$`, 330, Math.max(0.002, A(k, 0) * (1 - fd)), { size: 46 });   // 滑走后留一个看不见的节点，好量源头位置
+  if (slid) ['o1', 'op', 'o2', 'o3'].forEach(c => slots('mt-r0', c).forEach(q => { q.el.style.visibility = 'hidden'; }));
+  const ln1 = `${hcc('p', C.ink2, '1')}\\,${hc('y1', 'x_1')} ${hc('yp', '+')} ${hcc('q', C.ink2, '1')}\\,${hc('y2', 'x_2')}`, ln2 = `${hc('zz', `${hcc('r', C.ink2, '0')}\\,x_1 +`)} ${hcc('s', C.ink2, '1')}\\,${hc('z2', 'x_2')}`;
+  if (L('mt-r', `$T(\\mathbf{x}) = ${hc('nb', cv(ln1, ln2))}$`, 330, fd, { size: 46 })) {
+    const SRC = {}; ['o1', 'op', 'o2', 'o3'].forEach(c => { const q = slots('mt-r0', c)[0]; if (q) SRC[c] = [q.x, q.y]; });
+    [['y1', 'o1', 'x_1'], ['yp', 'op', '+'], ['y2', 'o2', 'x_2'], ['z2', 'o3', 'x_2']].forEach(([d, sc, tx], i) => land(k, 'mt-r', d, SRC[sc] || 0, tx, KS, { size: 46, silent: i > 0 }));
+    [['p', KP[0]], ['q', KP[1]], ['zz', KP[2]], ['r', KP[2]], ['s', KP[3]]].forEach(([c, kk]) => { stepIn('mt-r', c, k, kk, 0.6); });
+    [0, 1, 2, 3].forEach(i => cue('mt-pop' + i, 'pop', k >= Q(KP[i]) && k < Q(KP[i]) + 0.3));
+  }
+  GAP(12.5, FD + 2.5);   // 四个数都补上以后先停一下，再搬进矩阵
+  const ma = k >= Q(12.5) - FD ? 1 : 0;
+  const mn = L('mt-m', `$= ${hc('br', m22(hcc('m0', C.ink2, '1'), hcc('m1', C.ink2, '1'), hcc('m2', C.ink2, '0'), hcc('m3', C.ink2, '1')))}\\,${hc('xx', cv('x_1', 'x_2'))}$`, 338, ma, { x: 560, size: 46 });
   if (mn) {
     const src = ['p', 'q', 'r', 's'].map(c => { const s = slots('mt-r', c)[0]; return s && [s.x, s.y]; });
-    ['m0', 'm1', 'm2', 'm3'].forEach((c, i) => land(k, 'mt-m', c, src[i], ['1', '1', '0', '1'][i], 4.5, { d: 3, size: 46, from: C.ink2, silent: i > 0, arc: 40 }));
-    boxIn('mt-m', 'br', k, Q(4.5) - FD, Q(4.5) - FD + 0.6); boxIn('mt-m', 'xx', k, Q(4.5) - FD, Q(4.5) - FD + 0.6);
+    ['m0', 'm1', 'm2', 'm3'].forEach((c, i) => land(k, 'mt-m', c, src[i], ['1', '1', '0', '1'][i], 12.5, { d: 3, size: 46, from: C.ink2, silent: i > 0 }));
+    boxIn('mt-m', 'br', k, Q(12.5) - FD, Q(12.5) - FD + 0.6); boxIn('mt-m', 'xx', k, Q(12.5) - FD, Q(12.5) - FD + 0.6);
     const s0 = slots('mt-m', 'm0')[0], s1 = slots('mt-m', 'm1')[0];   // 这个矩阵叫 A，名字一直留在它头上
-    if (s0 && s1) put('mt-A', '$A$', { x: (s0.x + s1.x) / 2, y: s0.y - 64, size: 34, color: C.ink, a: A(k, 6.5), anchor: 'c' });
+    if (s0 && s1) put('mt-A', '$A$', { x: (s0.x + s1.x) / 2, y: s0.y - 64, size: 34, color: C.ink, a: A(k, 14.5), anchor: 'c' });
   }
-  term('mt-t', '矩阵变换', 'matrix transformation', LX, 450, A(k, 6.5));
-  L('mt-td', `$\\mathbf{x} \\mapsto A\\mathbf{x}$`, 450, A(k, 6.5), { x: LX + 300, size: 46 });
-  L('mt-mn', `$A$ 有 2 列：$\\mathbf{x}$ 要有 2 个数才能乘`, 545, A(k, 9), { size: 36, weight: 700 });
-  L('mt-mm', `$A$ 有 2 行：$A\\mathbf{x}$ 就有 2 个数`, 612, A(k, 11.5), { size: 36, weight: 700 });
-  L('mt-g2', `一般地，$m \\times n$ 的 $A$：$T:\\ \\mathbb{R}^n \\to \\mathbb{R}^m$`, 679, A(k, 14), { size: 36, weight: 700, color: C.ink2 });
+  term('mt-t', '矩阵变换', 'matrix transformation', LX, 458, A(k, 14.5));
+  L('mt-td', `$\\mathbf{x} \\mapsto A\\mathbf{x}$`, 458, A(k, 14.5), { x: LX + 300, size: 46 });
+  L('mt-mn', `$A$ 有 2 列：$\\mathbf{x}$ 要有 2 个数才能乘`, 553, A(k, 17), { size: 36, weight: 700 });
+  L('mt-mm', `$A$ 有 2 行：$A\\mathbf{x}$ 就有 2 个数`, 620, A(k, 19.5), { size: 36, weight: 700 });
+  L('mt-g2', `一般地，$m \\times n$ 的 $A$：$T:\\ \\mathbb{R}^n \\to \\mathbb{R}^m$`, 687, A(k, 22), { size: 36, weight: 700, color: C.ink2 });
   // 拿 (1, 2) 试：点的牌子 → A[1;2] → 1·第1列 + 2·第2列 → (3, 2)
-  const pa = A(k, 16.5) * OUT(k, GK, 0.5);
+  const pa = A(k, 24.5) * OUT(k, GK, 0.5);
   if (pa > 0) { dot2(pl, U0, C.cyan, pa); lab2('mt-u', pl, U0, `$(${hc('a', '1')},\\ ${hc('b', '2')})$`, C.cyanD, pa, [-62, -36]); }
   const chain = `A\\,${hc('vb', cv(hcc('v1', C.cyanD, '1'), hcc('v2', C.cyanD, '2')))} ${hc('s2', `= ${hcc('w1', C.cyanD, '1')}\\cdot${hc('c1', cv(hcc('k1', C.ink2, '1'), hcc('k2', C.ink2, '0')))} + ${hcc('w2', C.cyanD, '2')}\\cdot${hc('c2', cv(hcc('k3', C.ink2, '1'), hcc('k4', C.ink2, '1')))}`)} ${hc('s3', '= ' + cv(col(C.goldD, '3'), col(C.goldD, '2')))}`;
-  const nc = L('mt-c', '$' + chain + '$', 790, fA(k, 19.5), { size: 40 });
+  const nc = L('mt-c', '$' + chain + '$', 798, fA(k, 27.5), { size: 40 });
   if (nc) {
-    boxIn('mt-c', 'vb', k, Q(19.5) - FD, Q(19.5) - FD + 0.6);
-    flyS(k, 'mt-c', 'v1', 'mt-u', 'a', '1', 19.5, { size: 34 }); flyS(k, 'mt-c', 'v2', 'mt-u', 'b', '2', 19.5, { size: 34, silent: true });
+    boxIn('mt-c', 'vb', k, Q(27.5) - FD, Q(27.5) - FD + 0.6);
+    const vv = [[908, 700], [708, 800]];   // 绕开左边几行字
+    flyS(k, 'mt-c', 'v1', 'mt-u', 'a', '1', 27.5, { size: 34, via: vv }); flyS(k, 'mt-c', 'v2', 'mt-u', 'b', '2', 27.5, { size: 34, silent: true, via: vv });
     // 第二步：两个数从向量里飞出来，两列从 A 里飞出来（一起飞）
-    boxIn('mt-c', 's2', k, Q(24) - FD, Q(24) - FD + 0.6);
-    flyS(k, 'mt-c', 'w1', 'mt-c', 'v1', '1', 24, { size: 40 }); flyS(k, 'mt-c', 'w2', 'mt-c', 'v2', '2', 24, { size: 40, silent: true });
-    [['k1', 'm0'], ['k2', 'm2'], ['k3', 'm1'], ['k4', 'm3']].forEach(([d, sc]) => flyS(k, 'mt-c', d, 'mt-m', sc, d === 'k2' ? '0' : '1', 24, { size: 46, silent: true, arc: 60 }));
-    stepIn('mt-c', 's3', k, 26.5);
+    boxIn('mt-c', 's2', k, Q(32) - FD, Q(32) - FD + 0.6);
+    flyS(k, 'mt-c', 'w1', 'mt-c', 'v1', '1', 32, { size: 40 }); flyS(k, 'mt-c', 'w2', 'mt-c', 'v2', '2', 32, { size: 40, silent: true });
+    [['k1', 'm0'], ['k2', 'm2'], ['k3', 'm1'], ['k4', 'm3']].forEach(([d, sc]) => flyS(k, 'mt-c', d, 'mt-m', sc, d === 'k2' ? '0' : '1', 32, { size: 46, silent: true, via: [[908, 380], [908, 930]] }));   // 绕右边空地下来，不穿过中间几行字
+    stepIn('mt-c', 's3', k, 34.5);
   }
   // 平面上：先走 1 份第 1 列，再走 2 份第 2 列，正好到 (3, 2)
-  const ca = A(k, 26.5) * OUT(k, GK, 0.5);
+  const ca = A(k, 34.5) * OUT(k, GK, 0.5);
   if (ca > 0) {
-    const u1 = MT(k, 26.5, 1.2), u2 = MT(k, 26.5 + 1.5, 1.4);
+    const u1 = MT(k, 34.5, 1.2), u2 = MT(k, 34.5 + 1.5, 1.4);
     vArrow(pl, sc2(Math.max(u1, 0.02), A1), C.cyan, ca); if (u2 > 0) vArrow(pl, add2(A1, sc2(2 * u2, A2)), C.violet, ca, A1);
-    lab2('mt-a1', pl, [0.5, 0], '$1\\cdot$第1列', C.cyanD, ca, [0, 36], 28);
-    lab2('mt-a2', pl, [2, 1], '$2\\cdot$第2列', C.violetD, ca * (u2 >= 1 ? 1 : 0), [84, 24], 28);
-    if (u2 >= 1) { dot2(pl, TU0, C.gold, ca); lab2('mt-o', pl, TU0, `$${pt(3, 2)}$`, C.goldD, ca, [64, -30]); }
-    moveCue('mt-ar', k, 26.5);
+    lab2('mt-a1', pl, [0.5, 0], '$1\\cdot$第1列', C.cyanD, ca, [0, 36], 36);
+    lab2('mt-a2', pl, [2, 1], '$2\\cdot$第2列', C.violetD, ca * (u2 >= 1 ? 1 : 0), [92, 24], 36);
+    if (u2 >= 1) { dot2(pl, TU0, C.gold, ca); lab2('mt-o', pl, TU0, `$${pt(3, 2)}$`, C.goldD, ca, [72, -30]); }
+    moveCue('mt-ar', k, 34.5);
   }
-  say(k, [[0, '把规则竖着写成一个向量'], [1.5, '补上省略的 1 和 0'], [4.5, '系数一起搬出来，正好是一个矩阵乘向量'],
-    [6.5, '这个矩阵叫 A。用乘矩阵来定义的变换，叫矩阵变换'], [9, '为什么输入是平面上的点？A 有两列，x 得有两个数才能乘'],
-    [11.5, 'A 有两行，乘出来也是两个数'], [14, '一般地，m 行 n 列的矩阵，把 Rn 送到 Rm'],
-    [16.5, '拿刚才的点 (1, 2) 算一遍'], [19.5, 'A 乘 (1, 2)'], [21.5, '矩阵乘向量的规则：第 1 个数乘第 1 列，加上第 2 个数乘第 2 列'],
-    [24, '1 份第 1 列，加 2 份第 2 列'], [26.5, '在纸上走一走：正好走到 (3, 2)，和规则算的一样'],
+  say(k, [[0, '把规则竖着写成一个向量'], [KS - 2, '先把每一项挪开，留出位置'], [KP[0], 'x₁ 前面其实有个 1'], [KP[1], 'x₂ 前面也是 1'], [KP[2], '第二行没有 x₁：就是 0 个 x₁'], [KP[3], 'x₂ 前面还是 1'], [12.5, '系数一起搬出来，正好是一个矩阵乘向量'],
+    [14.5, '这个矩阵叫 A。用乘矩阵来定义的变换，叫矩阵变换'], [17, '为什么输入是平面上的点？A 有两列，x 得有两个数才能乘'],
+    [19.5, 'A 有两行，乘出来也是两个数'], [22, '一般地，m 行 n 列的矩阵，把 Rn 送到 Rm'],
+    [24.5, '拿刚才的点 (1, 2) 算一遍'], [27.5, 'A 乘 (1, 2)'], [29.5, '矩阵乘向量的规则：第 1 个数乘第 1 列，加上第 2 个数乘第 2 列'],
+    [32, '1 份第 1 列，加 2 份第 2 列'], [34.5, '在纸上走一走：正好走到 (3, 2)，和规则算的一样'],
     [GK, '整张方格纸一起乘'], [GK + 2.5, '开头那个“推一下”，算的就是这个']]);
   frame();
 }
@@ -922,7 +933,7 @@ function lin(t, k) {
   L('li-1', `$T(\\mathbf{u}+\\mathbf{v}) = T(\\mathbf{u}) + T(\\mathbf{v})$`, 400, A(k, 10.5), { size: 46 });
   const n1 = L('li-1n', `$${cv(hcc('a1', C.goldD, 4), hcc('a2', C.goldD, 1))} = ${cv(hcc('b1', C.cyanD, 3), hcc('b2', C.cyanD, 2))} + ${cv(hcc('c1', C.violetD, 1), hcc('c2', C.violetD, -1))}$`, 520, fA(k, 13.5), { size: 40 });
   if (n1) [['a1', 'twa', '4'], ['a2', 'twb', '1'], ['b1', 'tua', '3'], ['b2', 'tub', '2'], ['c1', 'tva', '1'], ['c2', 'tvb', '-1']].forEach(([d, sc, tx], i) =>
-    flyS(k, 'li-1n', d, sc.startsWith('tw') ? 'li-uv' : sc.startsWith('tu') ? 'li-u' : 'li-v', sc, tx, 13.5, { size: 30, silent: i > 0, arc: 50 }));
+    flyS(k, 'li-1n', d, sc.startsWith('tw') ? 'li-uv' : sc.startsWith('tu') ? 'li-u' : 'li-v', sc, tx, 13.5, { size: 30, silent: i > 0 }));
   const sa = A(k, 15.5), su = MT(k, 15.5, 1.4), c2 = lerp(1, 2, su);
   if (sa > 0) { vArrow(pl, mv(M, sc2(c2, V)), C.violet, sa, [0, 0], 5); lab2('li-2v', pl, mv(M, sc2(2, V)), '$T(2\\mathbf{v})$', C.violetD, A(k, 17), [60, 30]); }
   L('li-2', `$T(2\\mathbf{v}) = 2\\,T(\\mathbf{v})$`, 620, A(k, 17), { size: 46 });
@@ -955,7 +966,7 @@ function linpf(t, k) {
   if (r2) flyMany(k, 'lp-2', [['p', 'lp-1', 'p', '1'], ['q', 'lp-1', 'q', '2'], ['r', 'lp-1', 'r', '2'], ['s', 'lp-1', 's', '(-1)']], 11, S);
   // 第 3 行：u 的部分、v 的部分分开收
   const r3 = L('lp-3', `$= (${hcc('p', cu, 1)}\\,\\mathbf{a}_1 + ${hcc('r', cu, 2)}\\,\\mathbf{a}_2) + (${hcc('q', cvv, 2)}\\,\\mathbf{a}_1 + ${hcc('s', cvv, '(-1)')}\\,\\mathbf{a}_2)$`, 552, fA(k, 14), { x: LX + 60, size: S });
-  if (r3) flyMany(k, 'lp-3', [['p', 'lp-2', 'p', '1'], ['r', 'lp-2', 'r', '2'], ['q', 'lp-2', 'q', '2'], ['s', 'lp-2', 's', '(-1)']], 14, S, { arc: 50 });
+  if (r3) flyMany(k, 'lp-3', [['p', 'lp-2', 'p', '1'], ['r', 'lp-2', 'r', '2'], ['q', 'lp-2', 'q', '2'], ['s', 'lp-2', 's', '(-1)']], 14, S);
   L('lp-4', `$= ${col(cu, 'A\\mathbf{u}')} + ${col(cvv, 'A\\mathbf{v}')}$　①`, 624, A(k, 16.5), { x: LX + 60, size: S });
   cue('lp-ok1', 'ding', k >= Q(16.5) && k < Q(16.5) + 0.3);
   // ② A(2u) = (2·1)a₁ + (2·2)a₂ = 2(1a₁ + 2a₂) = 2Au
@@ -1142,8 +1153,18 @@ function homog(t, k) {
   layer(1, la, '#6F86D6');
   const z1 = pr(cam, [5, 5, 1]); put('h-z1', '$x_3 = 1$ 这一层', { x: z1[0] + 20, y: z1[1] - 30, size: 30, color: C.ink2, a: la, anchor: 'l', extra: LB, weight: 700 });
   const F3 = (z, off, a, fill) => { if (a <= 0.001) return; const q = FSH.map(v => pr(cam, [v[0] * 1.2 + off[0], v[1] * 1.2 + off[1], z])); ctx.save(); ctx.globalAlpha = a * 0.9; ctx.fillStyle = fill; ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); };
+  // 黄色 F 的影子：竖直投到地面（灰色），四角用虚线连上去，一眼看出它在 x₃ = 1 这一层
+  const sha = la, fo = [2 * tu, 1 * tu];
+  if (sha > 0.001) {
+    const q0 = FSH.map(v => pr(cam, [v[0] * 1.2 + fo[0], v[1] * 1.2 + fo[1], 0]));
+    ctx.save(); ctx.globalAlpha = sha * 0.28; ctx.fillStyle = '#5A6680'; ctx.beginPath(); q0.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill(); ctx.restore();
+    [0, 3, 8, 9].forEach(i => { const v = FSH[i]; dashed(pr(cam, [v[0] * 1.2 + fo[0], v[1] * 1.2 + fo[1], 0]), pr(cam, [v[0] * 1.2 + fo[0], v[1] * 1.2 + fo[1], 1]), C.ink2, 2, sha * 0.6); });
+  }
   F3(0, [0, 0], A(k, 25.5), C.cyan);
-  F3(1, [2 * tu, 1 * tu], la, C.gold);
+  F3(1, fo, la, C.gold);
+  // 一根从地面立到 x₃ = 1 的柱子：变换后底不动、顶挪 (2, 1)，整根被推斜（三维里的剪切）
+  const pa2 = A(k, 19);
+  if (pa2 > 0) { inkLine(pr(cam, [0, 0, 0]), pr(cam, [2 * tu, tu, 1]), 6, C.violetD, pa2); }
   moveCue('h-tr', k, 22);
   if (tu > 0) { const p = pr(cam, [0, 0, 1]), q = pr(cam, [2 * tu, tu, 1]); arrow(p, q, C.red, 5, Math.min(1, tu * 3)); }
   originDot(cam, ra);
@@ -1155,12 +1176,15 @@ function homog(t, k) {
   hlSlot('h-2', 't1', C.gold, A(k, 13.5)); hlSlot('h-2', 't2', C.gold, A(k, 13.5));
   hlSlot('h-2', 'r1', C.cyan, A(k, 16)); hlSlot('h-2', 'r2', C.cyan, A(k, 16));
   L('h-3', '在 $x_3 = 1$ 这一层上看：正好平移了 $(2,\\ 1)$', 800, A(k, 19), { size: 32, weight: 700 });
-  L('h-4', `三维里它是矩阵变换，所以是${TM('线性的')}`, 870, A(k, 25.5), { size: 32, weight: 700 });
+  L('h-4', `整个三维空间：地面不动，越高挪得越多，是${TM('线性的')}`, 870, A(k, 27.5), { size: 32, weight: 700 });
+  const z0 = pr(cam, [0, 0, 0]); put('h-gf', '地面上的 F：不动', { x: z0[0] - 70, y: z0[1] + 58, size: 28, color: C.cyanD, a: A(k, 25.5), anchor: 'r', extra: LB, weight: 700 });
   say(k, [[0, '平移不是线性的，可电脑偏偏想把所有动作都写成矩阵'], [3, '妙招：每个点多写一个 1'], [4.5, '这叫齐次坐标'],
     [6.5, '在三维里看，这些点都在 x₃ 等于 1 的这一层上'], [10, '找一个 3 乘 3 的矩阵乘上去'], [13.5, '平移的量放在最后一列'],
     [16, '乘出来：x₁ 加 2，x₂ 加 1，最后还是 1'], [19, '在这一层上看，F 正好平移了 (2, 1)'], [22, '平移一下'],
-    [25.5, '地面上的 F 一动不动：在三维里这是一个矩阵变换，原点不动，是线性的'],
-    [29, '所以游戏里的移动、旋转、缩放，全都能写成矩阵，一乘就完']]);
+    [25.5, '在二维里看，它确实是平移，不是线性的；可同一个矩阵乘地面上的 F，F 一动不动'],
+    [27.5, '从地面立到这一层的柱子，底不动，顶挪了 (2, 1)：整个三维空间被推斜了'],
+    [29.5, '越高挪得越多，原点不动：这是三维里的线性变换，平移只是它在 x₃ 等于 1 这一层的样子'],
+    [32, '所以游戏里的移动、旋转、缩放，全都能写成矩阵，一乘就完']]);
   frame();
 }
 

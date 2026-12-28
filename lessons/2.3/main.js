@@ -38,8 +38,8 @@ window.__recSub = () => RECSUB;
 // ── 二次元彩色漫画 · 配色参考“轻链”的色调（宝蓝偏紫、冰蓝、银白、灰蓝、金色点缀；只借颜色）
 const C = {
   paper: '#ECF0F7', panel: '#FBFCFF', ink: '#1B2A78', ink2: '#56679C', tone: '#3D5AC2', mid: '#4A68CF', midL: '#C9D6F3', line: '#8EA3E0', trim: '#C9A24E',
-  cyan: '#7CC6EE', gold: '#E8C468', violet: '#A58BEA', orange: '#3B62E0', red: '#E5534B', green: '#4CC2A4',
-  cyanD: '#2479BD', goldD: '#9C7618', greenD: '#1F8E73', orangeD: '#3B62E0', violetD: '#7A4FD6', redD: '#C93A33',
+  cyan: '#7CC6EE', gold: '#E8C468', violet: '#A58BEA', orange: '#2575C4', red: '#A58BEA', green: '#4CC2A4',
+  cyanD: '#2575C4', goldD: '#9C7618', greenD: '#1F8E73', orangeD: '#2575C4', violetD: '#6F4BC8', redD: '#6F4BC8',
 };
 // ── DOM 文字：每帧按 key 复用节点
 const doms = { 1: document.getElementById('dom'), 2: document.getElementById('dom2') };
@@ -313,6 +313,7 @@ function land(k, key, cls, src, texes, k0, o = {}) {
   if (!o.silent) cue(`${key}~${cls}`, 'tick', u >= 1 && k < Q(k0) + 0.3);
   if (!S.length || !(u > 0 && u < 1)) return;
   const e = ease.inOutCubic(u), n = Math.max(T.length, S.length), s0 = o.size ?? 46;
+  const late = T.length === 1 && S.length > 1 && Array.isArray(o.fromTex) && o.fromTex.some(f => f !== texes);   // 几个数算成一个：各自保持原样靠拢，碰到一起才变成结果
   // 放一个飞行节点：先按当前字号放一次量出“节点中心 → 字形中心”的偏移，再按字形中心放到位
   const fly = (kk, tx, size, color, a, gx, gy) => {
     const html = '$' + hc('fly', tx) + '$', n1 = put(kk, html, { x: 0, y: 0, size, color, anchor: 'c', layer: 1 }); if (!n1) return null;
@@ -324,7 +325,7 @@ function land(k, key, cls, src, texes, k0, o = {}) {
   for (let i = 0; i < n; i++) {
     const t = T[i < T.length ? i : 0], p = S[i % S.length], tx = Array.isArray(texes) ? texes[i % texes.length] : texes;
     const ft = o.fromTex ? (Array.isArray(o.fromTex) ? o.fromTex[i % o.fromTex.length] : o.fromTex) : tx;   // 起飞时的样子（默认就是目标的字）
-    const kk = `${key}~${cls}${i}`, toC = glyphColor(t.el), fromC = o.from ?? o.color ?? toC;
+    const kk = `${key}~${cls}${i}`, CM = /color/, toC = CM.test(tx) ? getComputedStyle(t.el).color : glyphColor(t.el), fromC = CM.test(ft) ? toC : o.froms?.[i % S.length] ?? o.from ?? o.color ?? toC;   // 式子里自带颜色的部分按自己的颜色，其余用底色
     const m0 = fly(kk, tx, s0, fromC); if (!m0) continue;
     const R = pxOf(m0.g) / s0, sz = lerp(s0, pxOf(t.el) / R, e);            // 目标格子的真实字号
     const fm = ft !== tx ? fly(kk + 'f', ft, sz, fromC) : null;
@@ -335,9 +336,51 @@ function land(k, key, cls, src, texes, k0, o = {}) {
     // 起飞时是源头的字，飞到最高点附近很快换成目标的字（换的那一下很短，还带一点放大，不会半透明糊着）
     const mi = fm ? ease.outCubic(seg(e, 0.4, 0.55)) : 1, mo = fm ? 1 - seg(e, 0.35, 0.5) : 0;
     const col = mixC(fromC, toC, e);
+    if (late && fm) {
+      fly(kk + 'f', ft, sz, fromC, 1 - seg(e, 0.62, 0.88), gx, gy);
+      if (i === 0) { const w = ease.outCubic(seg(e, 0.76, 0.98)); fly(kk, tx, sz * lerp(0.7, 1, w), toC, w, t.x, t.y); } else hide(kk);
+      continue;
+    }
+    if (late) { fly(kk, tx, sz, fromC, 1 - seg(e, 0.62, 0.88), gx, gy); if (i === 0) { const w = ease.outCubic(seg(e, 0.76, 0.98)); fly(kk + 'r', tx, sz * lerp(0.7, 1, w), toC, w, t.x, t.y); } continue; }
     fly(kk, tx, fm ? sz * lerp(0.7, 1, mi) : sz, col, ma * mi, gx, gy);
     if (fm) fly(kk + 'f', ft, sz * lerp(1, 0.8, seg(e, 0.35, 0.5)), col, ma * mo, gx, gy);
   }
+}
+/** 先移过去、再原地合并：src 那一块（格子类名）整块平移到 dst 那一块的位置（TG 起），停一下，再在原地变成 dst（T 落地）。
+ *  map: [[目标格子, 源格子|[源格子…], 目标tex, [起飞tex…], arc]…]；br / ops：dst 的第 i 个括号 / 运算符来自 src 的第几个（-1 = 淡入）。
+ *  要在 dst 那一行 put 之后调用；括号滑着收窄，不闪。 */
+function fold(k, o) {
+  const dG = 3.2, { key, src, dst, size, TG, T, map } = o;
+  GAP(TG, 0, dG + 0.4 + FD);
+  const tg = Q(TG), t1 = Q(T), tm = Math.max(t1 - FD, tg + 0.1), ge = Math.min(tg + dG, tm), D = slots(...dst)[0], S = slots(...src)[0];
+  if (S) S.el.style.opacity = '';
+  if (!D || !S) { hide(key); return; }
+  if (Math.abs(S.y - D.y) < 12 && k > tg && k < ge) { const w = (k - tg) / (ge - tg); S.el.style.opacity = 1 - 0.8 * ease.outCubic(seg(w, 0, 0.25)) * (1 - seg(w, 0.7, 1)); }   // 往右移时从原式上面经过：原式先变淡，不糊在一起
+  if (window.__foldlog) window.__foldlog[CURSHOT + ' ' + key] = [tg, ge, tm, t1];
+  const leaf = (el, sel, cl) => [...el.querySelectorAll(sel)].filter(x => { for (let p = x; p && p !== el; p = p.parentElement) if (cl.some(c => p.classList.contains('s-' + c))) return false; return true; });
+  const BR = '.mopen,.mclose', OP = '.mbin,.mrel', dc = map.map(m => m[0]), sc = [...new Set(map.flatMap(m => m[1]))];
+  const db = leaf(D.el, BR, dc), dop = leaf(D.el, OP, dc);
+  [...db, ...dop].forEach(e => { e.style.position = e.style.left = e.style.top = e.style.opacity = ''; });
+  D.el.style.visibility = k < tm ? 'hidden' : 'visible';
+  if (k >= tg && k < t1) {
+    const html = '$' + hc('reg', o.tex) + '$', at = (x, y) => put(key, html, { x, y, size, color: o.color ?? C.ink });
+    at(600, 500); const r = slots(key, 'reg')[0], ox = r.x - r.w / 2 - 600, oy = r.y - 500, u = ease.inOutCubic(seg(k, tg, ge));
+    at(lerp(S.x - S.w / 2, D.x - D.w / 2, u) - ox, lerp(S.y, D.y, u) - oy);
+    cue(key + '-g', 'whoosh', k < tg + 0.3);
+    const R = slots(key, 'reg')[0].el, sb = leaf(R, BR, sc), sop = leaf(R, OP, sc), on = k >= tm, v = seg(k, tm, t1), e = ease.inOutCubic(v);
+    const bm = o.br || (sb.length === db.length ? db.map((_, i) => i) : db.map(() => -1)), om = o.ops || (sop.length === dop.length ? dop.map((_, i) => i) : dop.map(() => -1));
+    if (o.br && o.br.length !== db.length || o.ops && o.ops.length !== dop.length) console.log('FOLD?', key, db.length, dop.length, sb.length, sop.length);
+    [[sb, db, bm], [sop, dop, om]].forEach(([s, d, m]) => {
+      if (on) d.forEach((el, i) => {
+        if (m[i] < 0) { el.style.opacity = seg(v, 0.45, 0.8); return; }
+        const p = toStage(s[m[i]].getBoundingClientRect()), q = toStage(el.getBoundingClientRect());
+        el.style.position = 'relative'; el.style.left = (p[0] - q[0]) * (1 - e) + 'px'; el.style.top = (p[1] - q[1]) * (1 - e) + 'px';
+      });
+      s.forEach((el, i) => { el.style.opacity = !on ? '' : m.includes(i) ? 0 : 1 - seg(v, 0, 0.25); });
+    });
+    sc.forEach(c => slots(key, c).forEach(t => { t.el.style.opacity = on ? 0 : ''; }));
+  } else hide(key);
+  map.forEach(([c, s, tx, ft, arc], n) => land(k, dst[0], c, (Array.isArray(s) ? s : [s]).map(q => sp(key, q)), tx, T, { froms: (Array.isArray(s) ? s : [s]).map(q => { const z = slots(key, q)[0]; return z ? glyphColor(z.el) : undefined; }), d: FD, size, arc: arc ?? 0, fromTex: ft, silent: n > 0 }));
 }
 /** 容器（括号、等号、“x =”）跟着飞行一起淡入，不先空着等内容 */
 function boxIn(key, cls, k, t0, t1) {
@@ -537,6 +580,12 @@ function term(key, zh, en, x, y, a, anchor = 'l', size = 40) {
   if (en) put(key + 'e', TM(en), { x, y: y + size * 0.95, size: size * 0.62, weight: 700, color: C.ink2, a, anchor });
 }
 
+/** 术语标签排成一行（行距才能处处一样） */
+function term1(key, zh, en, x, y, a, size = 40) {
+  put(key, TM(zh), { x, y, size, weight: 900, color: C.ink, a });
+  put(key + 'e', TM(en), { x: x + size * zh.length + 24, y: y + 2, size: size * 0.66, weight: 700, color: C.ink2, a });
+}
+
 /** 交换：两行（方程和矩阵）沿弧线互换位置；kk 是本步内的慢单位 */
 function swapAnim(kk, a, b) { const T = x => x * B; return ease.inOutCubic(seg(kk, T(2), T(4))); }
 /** 倍乘：×(num/den) 小牌子在这一行上方逐列走，一拍敲一个数，敲中的数变成结果 */
@@ -600,7 +649,7 @@ const takeA = (k, T1, df) => ease.outCubic(seg(k, Q(T1) - SLOW(df), Q(T1) - SLOW
 
 const cvt = (arr, cls) => `\\begin{bmatrix}${arr.map((v, i) => cls ? hc(cls + i, v) : v).join('\\\\')}\\end{bmatrix}`;
 const bv1 = col(C.cyanD, '\\mathbf{a}_1'), bv2 = col(C.goldD, '\\mathbf{a}_2'), bb = col(C.redD, '\\mathbf{b}');
-const W1 = s => col(C.orangeD, s);
+const W1 = s => s;   // 颜色：a₁ 蓝、a₂ 金、a₃ 紫（图和公式一致）；系数、文字一律墨蓝；结论和变化的数用蓝。不用大红
 /** 从镜头开头数，k0 之后的第一个小节第一拍 */
 function DB(s, k0) { let bi = Math.round(Q(k0) / B - 1e-6); while (((s.n0 + bi) % 4 + 4) % 4) bi++; return bi * B; }
 /** 连续画：从 k0 开始，nb 拍画完 */
@@ -719,34 +768,34 @@ function depS(t, k, s) {
   grid(1);
   const out = leftOut(k, s), fade = 1 - out;
   base2(1); a3arrow(1);
-  const Y = [290, 380, 490, 570, 650];
+  const Y = [290, 380, 470, 560, 650, 740, 830];
   const H1 = `$${hc('k', XV('1'))}\\,${hc('l', bv3)}=${hc('p1', XV('1'))}\\,${hc('u1', bv1)}+${hc('p2', XV('2'))}\\,${hc('u2', bv2)}$`;
-  pl('dp-1', H1, { x: 140, y: Y[0], size: 50, color: C.ink, a: A(k, 0) });
+  pl('dp-1', H1, { x: 140, y: Y[0], size: 46, color: C.ink, a: A(k, 0) });
   const TG = 2.5, T2 = 5.5, dY = Y[1] - Y[0], e2 = takeA(k, T2, 1.8);
-  copyGlide(k, 'dp-cp', H1, { x: 140, y: Y[0], size: 50, color: C.ink }, 140, Y[1], TG, T2, 1.8);
-  pl('dp-2', `$${hc('c1', XV('1'))}\\,${hc('v1', bv1)}+${hc('c2', XV('2'))}\\,${hc('v2', bv2)}${hc('c3', XV('-1'))}\\,${hc('v3', bv3)}=${Z0}$`, { x: 140, y: Y[1], size: 50, color: C.ink, a: e2 });
-  [['c1', 'p1', XV('1')], ['v1', 'u1', bv1], ['c2', 'p2', XV('2')], ['v2', 'u2', bv2], ['c3', 'k', XV('-1'), XV('1')], ['v3', 'l', bv3]].forEach(([dc, sc, tx, ft], n) => land(k, 'dp-2', dc, spOff('dp-1', sc, 0, dY), tx, T2, { d: 1.8, size: 50, fromTex: ft, arc: dc[1] === '3' ? 60 : 30, silent: n > 0 }));
+  copyGlide(k, 'dp-cp', H1, { x: 140, y: Y[0], size: 46, color: C.ink }, 140, Y[1], TG, T2, 1.8);
+  pl('dp-2', `$${hc('c1', XV('1'))}\\,${hc('v1', bv1)}+${hc('c2', XV('2'))}\\,${hc('v2', bv2)}${hc('c3', XV('-1'))}\\,${hc('v3', bv3)}=${Z0}$`, { x: 140, y: Y[1], size: 46, color: C.ink, a: e2 });
+  [['c1', 'p1', XV('1')], ['v1', 'u1', bv1], ['c2', 'p2', XV('2')], ['v2', 'u2', bv2], ['c3', 'k', XV('-1'), XV('1')], ['v3', 'l', bv3]].forEach(([dc, sc, tx, ft], n) => land(k, 'dp-2', dc, spOff('dp-1', sc, 0, dY), tx, T2, { d: 1.8, size: 46, fromTex: ft, arc: dc[1] === '3' ? 60 : 30, silent: n > 0 }));
   // 图上走一圈
   const c1 = DR(k, 9.5, 2), c2 = ease.inOutSine(seg(k, Q(9.5) + 2 * B, Q(9.5) + 4 * B)), c3 = DR(k, 11.5, 2);
   const wa = fade * OUT(k, 17.5, 0.5);
   const p1 = pulse(k, 8); if (p1 > 0) celLine(gp(...O2), gp(...V1), 18, C.cyan, 0.45 * p1 * fade);
   va(V1, add2(V1, V2), C.gold, c1, wa, 6); va(add2(V1, V2), V3, C.gold, c2, wa, 6);
-  const SH = [0.16, -0.12]; va(add2(V3, SH), SH, C.violet, c3, wa, 6);
+  const SH = [0.16, -0.12]; va(add2(V3, SH), SH, '#D6CBF6', c3, wa, 6);
   [[c1, 1], [c2, 2], [c3, 3]].forEach(([c, i]) => { if (c > 0 && c < 1) cue('dp-w' + i, 'whoosh'); });
   const hit = Q(11.5) + 2 * B, hu = seg(k, hit, hit + 1.2);
   if (k >= hit && hu < 1) { const P = gp(...O2); ring(P[0], P[1], 20 + 34 * hu, C.red, (1 - hu) * fade, 5); }
   cue('dp-hit', 'ding', k >= hit && k < hit + 0.3);
-  vlab('dp-o', '\\text{回到原点}', [-0.05, 0.45], C.redD, A(k, 14) * wa, -120, 0, G, 32);
+  vlab('dp-o', '\\text{回到原点}', [-0.05, 0.45], C.ink, A(k, 14) * wa, -120, 0, G, 32);
   // 一般的问题
-  pl('dp-3', `$${XV('x_1')}${bv1}+${XV('x_2')}${bv2}+${XV('x_3')}${bv3}=${Z0}$`, { x: 140, y: Y[2], size: 50, color: C.ink, a: A(k, 15) });
-  pl('dp-4', `$${XV('x_1')}=${XV('x_2')}=${XV('x_3')}=${XV('0')}$：当然成立`, { x: 140, y: Y[3], size: 40, weight: 700, color: C.ink2, a: A(k, 18) });
+  pl('dp-3', `$${XV('x_1')}${bv1}+${XV('x_2')}${bv2}+${XV('x_3')}${bv3}=${Z0}$`, { x: 140, y: Y[2], size: 46, color: C.ink, a: A(k, 15) });
+  pl('dp-4', `$${XV('x_1')}=${XV('x_2')}=${XV('x_3')}=${XV('0')}$：当然成立`, { x: 140, y: Y[3], size: 40, weight: 700, color: C.ink, a: A(k, 18) });
   pl('dp-5', `$(${XV(hc('n1', '1'))},${XV(hc('n2', '2'))},${XV(hc('n3', '-1'))})$：不全是 $0$，也成立`, { x: 140, y: Y[4], size: 40, weight: 700, color: C.ink, a: ease.inOutCubic(seg(k, Q(21) - SLOW(1.4), Q(21))) });
   flyAll(k, 'dp-5', [['n1', 'dp-2', 'c1', XV('1')], ['n2', 'dp-2', 'c2', XV('2')], ['n3', 'dp-2', 'c3', XV('-1')]], 21, 1.4, 40);
-  pl('dp-d1', '有不全为 $0$ 的解 →', { x: 140, y: 760, size: 38, weight: 700, color: C.ink, a: A(k, 24.5) });
-  term('dp-t1', '线性相关', 'linearly dependent', 500 + LSH, 748, A(k, 24.5), 'l', 40);
-  pl('dp-d2', '只有全 $0$ 的解 →', { x: 140, y: 860, size: 38, weight: 700, color: C.ink, a: A(k, 28.5) });
-  term('dp-t2', '线性无关', 'linearly independent', 500 + LSH, 848, A(k, 28.5), 'l', 40);
-  say(k, [[0, 'a₃ 等于 1 份 a₁ 加 2 份 a₂'], [TG, '先照抄一份'], [T2 - 1.8, '把 a₃ 搬到左边，前面变成 −1'], [8, '在图上走一遍：先走 a₁'], [9.5, '再走 2 份 a₂'],
+  pl('dp-d1', '有不全为 $0$ 的解 →', { x: 140, y: Y[5], size: 40, weight: 700, color: C.ink, a: A(k, 24.5) });
+  term1('dp-t1', '线性相关', 'linearly dependent', 510 + LSH, Y[5], A(k, 24.5));
+  pl('dp-d2', '只有全 $0$ 的解 →', { x: 140, y: Y[6], size: 40, weight: 700, color: C.ink, a: A(k, 28.5) });
+  term1('dp-t2', '线性无关', 'linearly independent', 510 + LSH, Y[6], A(k, 28.5));
+  say(k, [[0, 'a₃ 等于 1 份 a₁ 加 2 份 a₂'], [TG, '把 a₃ 搬到左边，前面变成 −1'], [8, '在图上走一遍：先走 a₁'], [9.5, '再走 2 份 a₂'],
     [11.5, '最后倒着走一次 a₃'], [14, '绕了一圈，回到原点'],
     [15, '一般地问：x₁、x₂、x₃ 取什么，能让这三支凑成 0？'], [18, '全取 0 当然行，这个不稀奇'], [21, '可这里还有不全是 0 的解：1、2、−1'],
     [24.5, '有这种解，就叫线性相关：有一支是多余的'], [28.5, '反过来，只有全 0 这一个解，就叫线性无关']]);
@@ -754,7 +803,7 @@ function depS(t, k, s) {
 }
 
 // ── 行化简（第二次做，快进）
-const ys2 = [470, 570];
+const ys2 = [440, 540];
 function mkST(S0, OPS) { const s = [S0.map(r => r.slice())]; for (const op of OPS) { const c = s.at(-1).map(r => r.slice()); if (op.t === 'scale') c[op.r] = c[op.r].map(v => v * op.num / op.den + 0); else c[op.tgt] = c[op.tgt].map((v, j) => v + op.m * c[op.src][j]); s.push(c); } return s; }
 const OPSX = [{ t: 'add', src: 0, tgt: 1, m: -2 }, { t: 'scale', r: 1, num: -1, den: 3, chip: '$\\times(-\\tfrac{1}{3})$' }, { t: 'add', src: 1, tgt: 0, m: -2 }];
 const SI = [[1, 2, 0], [2, 1, 0]], STI = mkST(SI, OPSX);
@@ -783,7 +832,7 @@ const stepSay = (s, I, SUBS) => SUBS.flatMap((L, jj) => { const a0 = s.stepBs.sl
 function indep(t, k, s) {
   bgManga(); BIG(); LSH = 0; MG = MG2;
   head('in', '— 2.3.1', '', 1);
-  put('in-v', `$${XV('x_1')}${bv1}+${XV('x_2')}${bv2}=${Z0}$`, { x: 160, y: 300, size: 50, color: C.ink, a: A(k, 0) });
+  put('in-v', `$${XV('x_1')}\\mathbf{a}_1+${XV('x_2')}\\mathbf{a}_2=${Z0}$`, { x: 160, y: 340, size: 50, color: C.ink, a: A(k, 0) });
   const { j, kk, I } = stepper(k, s, STI, OPSX, 'in');
   if (k < I) { say(k, [[0, '只看 a₁、a₂ 两支呢？'], [2, '解这个方程：矩阵最右边一列全是 0']]); frame(); return; }
   say(k, stepSay(s, I, [[[0, '解方程组：第二行减去第一行的 2 倍']], [[0, '第二行乘 −1/3']], [[0, '第一行减去第二行的 2 倍']]]), true);
@@ -792,15 +841,15 @@ function indep(t, k, s) {
 function indep2(t, k) {
   bgManga(); BIG(); LSH = 0; MG = MG2;
   head('in', '— 2.3.1', '', 1);
-  put('in-v', `$${XV('x_1')}${bv1}+${XV('x_2')}${bv2}=${Z0}$`, { x: 160, y: 300, size: 50, color: C.ink, a: 1 });
+  put('in-v', `$${XV('x_1')}\\mathbf{a}_1+${XV('x_2')}\\mathbf{a}_2=${Z0}$`, { x: 160, y: 340, size: 50, color: C.ink, a: 1 });
   drawMat(STI.at(-1), null, 0, ys2);
-  [0, 1].forEach(i => ring(MG.x[i], ys2[i], 38, C.red, A(k, 0.5 + i * 1.2, 0.3)));
-  put('in-p', '每一列都有主元：没有自由变量', { x: 1310, y: 700, size: 36, weight: 700, color: C.redD, a: A(k, 2), anchor: 'c' });
+  [0, 1].forEach(i => ring(MG.x[i], ys2[i], 38, C.cyanD, A(k, 0.5 + i * 1.2, 0.3)));
+  put('in-p', '每一列都有主元：没有自由变量', { x: 1310, y: 640, size: 38, weight: 700, color: C.ink, a: A(k, 2), anchor: 'c' });
   const ha = RV(k, 4.5, 0.6);
   [0, 1].forEach(i => { const b = boxOf(`eq${i}k`), v = boxOf(`eq${i}v${i}`); if (b && v) hl(v.x0 - 10, ys2[i] - 32, b.x1 + 10, ys2[i] + 32, C.gold, ha, 0.4); });
-  put('in-c', `解只有一个：$${XV('x_1')}=${XV('x_2')}=${XV('0')}$`, { x: 160, y: 720, size: 40, weight: 700, color: C.ink, a: A(k, 4.5) });
-  put('in-c2', `所以 $\\{${bv1},${bv2}\\}$`, { x: 160, y: 820, size: 40, weight: 700, color: C.ink, a: A(k, 7.5) });
-  term('in-t', '线性无关', 'linearly independent', 520, 808, A(k, 7.5), 'l', 40);
+  put('in-c', `解只有一个：$${XV('x_1')}=${XV('x_2')}=${XV('0')}$`, { x: 160, y: 640, size: 40, weight: 700, color: C.ink, a: A(k, 4.5) });
+  put('in-c2', `所以 $\\{\\mathbf{a}_1,\\mathbf{a}_2\\}$`, { x: 160, y: 740, size: 40, weight: 700, color: C.ink, a: A(k, 7.5) });
+  term1('in-t', '线性无关', 'linearly independent', 480, 740, A(k, 7.5));
   say(k, [[0.5, '第一列有主元'], [1.7, '第二列也有'], [2, '每一列都有主元，没有自由变量'], [4.5, '所以解只有一个，就是全 0'], [7.5, 'a₁、a₂ 线性无关：谁也不多余']]);
   frame();
 }
@@ -809,7 +858,7 @@ function indep2(t, k) {
 function dep3(t, k, s) {
   bgManga(); BIG(); LSH = 0; MG = MG3;
   head('d3', '— 2.3.1', '', 1);
-  put('d3-v', `$${XV('x_1')}${bv1}+${XV('x_2')}${bv2}+${XV('x_3')}${bv3}=${Z0}$`, { x: 160, y: 300, size: 50, color: C.ink, a: A(k, 0) });
+  put('d3-v', `$${XV('x_1')}\\mathbf{a}_1+${XV('x_2')}\\mathbf{a}_2+${XV('x_3')}\\mathbf{a}_3=${Z0}$`, { x: 160, y: 340, size: 50, color: C.ink, a: A(k, 0) });
   const { I } = stepper(k, s, STD, OPSX, 'd3');
   if (k < I) { say(k, [[0, '三支一起呢？同样解 x₁ a₁ + x₂ a₂ + x₃ a₃ = 0'], [3, '矩阵多了一列']]); frame(); return; }
   say(k, stepSay(s, I, [[[0, '同样三步，快进']], [[0, '第二行乘 −1/3']], [[0, '第一行减去第二行的 2 倍']]]), true);
@@ -818,23 +867,23 @@ function dep3(t, k, s) {
 function dep3b(t, k) {
   bgManga(); BIG(); LSH = 0; MG = MG3;
   head('d3', '— 2.3.1', '', 1);
-  put('d3-v', `$${XV('x_1')}${bv1}+${XV('x_2')}${bv2}+${XV('x_3')}${bv3}=${Z0}$`, { x: 160, y: 300, size: 50, color: C.ink, a: 1 });
+  put('d3-v', `$${XV('x_1')}\\mathbf{a}_1+${XV('x_2')}\\mathbf{a}_2+${XV('x_3')}\\mathbf{a}_3=${Z0}$`, { x: 160, y: 340, size: 50, color: C.ink, a: 1 });
   drawMat(STD.at(-1), null, 0, ys2);
-  [0, 1].forEach(i => ring(MG.x[i], ys2[i], 38, C.red, A(k, 0.5, 0.3)));
+  [0, 1].forEach(i => ring(MG.x[i], ys2[i], 38, C.cyanD, A(k, 0.5, 0.3)));
   hl(MG.x[2] - 40, ys2[0] - 40, MG.x[2] + 40, ys2[1] + 40, C.violet, RV(k, 2, 0.6), 0.25);
-  put('d3-f', `第 3 列没有主元：$x_3$ 是自由变量`, { x: 1300, y: 700, size: 36, weight: 700, color: C.violetD, a: A(k, 2), anchor: 'c' });
+  put('d3-f', `第 3 列没有主元：$x_3$ 是自由变量`, { x: 1300, y: 640, size: 38, weight: 700, color: C.ink, a: A(k, 2), anchor: 'c' });
   const HR = `$x_1=-${hc('a', 'x_3')},\\quad x_2=-2${hc('b', 'x_3')}$`;
-  put('d3-r', HR, { x: 160, y: 700, size: 42, color: C.ink, a: A(k, 5) });
-  put('d3-x0', `$x_3=${hc('m', XV('-1'))}$`, { x: 660, y: 700, size: 42, color: C.ink, a: A(k, 7.5) });
+  put('d3-r', HR, { x: 160, y: 640, size: 42, color: C.ink, a: A(k, 5) });
+  put('d3-x0', `$x_3=${hc('m', XV('-1'))}$`, { x: 660, y: 640, size: 42, color: C.ink, a: A(k, 7.5) });
   const GX = 9.5, TX = 12, TR = 15, DX = 1.8;
-  copyGlide(k, 'd3-cp', HR, { x: 160, y: 700, size: 42, color: C.ink }, 160, 790, GX, TX, DX);
-  put('d3-x', `$x_1=-(${hc('a', XV('-1'))})${hc('r1', '=' + XV('1'))},\\quad x_2=-2\\cdot(${hc('b', XV('-1'))})${hc('r2', '=' + XV('2'))}$`, { x: 160, y: 790, size: 42, color: C.ink, a: takeA(k, TX, DX) });
+  copyGlide(k, 'd3-cp', HR, { x: 160, y: 640, size: 42, color: C.ink }, 160, 740, GX, TX, DX);
+  put('d3-x', `$x_1=-(${hc('a', XV('-1'))})${hc('r1', '=' + XV('1'))},\\quad x_2=-2\\cdot(${hc('b', XV('-1'))})${hc('r2', '=' + XV('2'))}$`, { x: 160, y: 740, size: 42, color: C.ink, a: takeA(k, TX, DX) });
   land(k, 'd3-x', 'a', sp('d3-x0', 'm'), XV('-1'), TX, { d: DX, size: 42, arc: 50 }); land(k, 'd3-x', 'b', sp('d3-x0', 'm'), XV('-1'), TX + 1.2, { d: DX, size: 42, arc: 50 });
   ['r1', 'r2'].forEach((c, i) => { const ra = A(k, TR + 1.5 * i); slots('d3-x', c).forEach(t => { t.el.style.opacity = ra; }); cue('d3-' + c, 'pop', k >= Q(TR + 1.5 * i) && k < Q(TR + 1.5 * i) + 0.3); });
-  put('d3-s', '正是刚才绕圈的那组', { x: 1300, y: 790, size: 36, weight: 700, color: C.redD, a: A(k, 18), anchor: 'c' });
-  put('d3-g', '有自由变量 → 取个非零的数 → 不全为 0 的解 → 线性相关', { x: 160, y: 870, size: 34, weight: 700, color: C.orangeD, a: A(k, 21) });
+  put('d3-s', '正是刚才绕圈的那组', { x: 1300, y: 740, size: 38, weight: 700, color: C.ink, a: A(k, 18), anchor: 'c' });
+  put('d3-g', '有自由变量 → 取个非零的数 → 不全为 0 的解 → 线性相关', { x: 160, y: 840, size: 38, weight: 700, color: C.orangeD, a: A(k, 21) });
   say(k, [[0.5, '前两列有主元'], [2, '第三列没有：x₃ 是自由变量，想取几就取几'], [5, '移项读出来：x₁ = −x₃，x₂ = −2x₃'],
-    [7.5, '让 x₃ 取 −1'], [GX, '照抄一份'], [TX - DX, '把 −1 代进去'], [TR, '算出来 x₁ = 1，x₂ = 2'], [18, '就是刚才绕回原点的那组'],
+    [7.5, '让 x₃ 取 −1'], [GX, '把 −1 代进去'], [TR, '算出来 x₁ = 1，x₂ = 2'], [18, '就是刚才绕回原点的那组'],
     [21, '规律：只要有自由变量，就让它取个非零的数，得到不全为 0 的解，就是线性相关'], [26, '反过来，每一列都有主元，解只有一个，就是全 0：线性无关']]);
   frame();
 }
@@ -843,7 +892,7 @@ function dep3b(t, k) {
 function charS(t, k) {
   bgManga(); BIG(); LSH = 0;
   head('ch', '— 2.3.2', '', 1);
-  const X = 160, Y = [290, 380, 500, 590, 680, 800];
+  const X = 160, Y = [290, 390, 490, 590, 690, 790];
   const H0 = `$${hc('k', XV('1'))}\\,${hc('l', bv3)}=${hc('p1', XV('1'))}\\,${hc('u1', bv1)}+${hc('p2', XV('2'))}\\,${hc('u2', bv2)}$`;
   put('ch-0', H0, { x: X, y: Y[0], size: 48, color: C.ink, a: A(k, 0) });
   const G1 = 2, T1 = 4.5, e1 = takeA(k, T1, 1.8);
@@ -852,11 +901,11 @@ function charS(t, k) {
   put('ch-1', H1, { x: X, y: Y[1], size: 48, color: C.ink, a: e1 });
   [['c1', 'p1', XV('1')], ['v1', 'u1', bv1], ['c2', 'p2', XV('2')], ['v2', 'u2', bv2], ['c3', 'k', XV('-1'), XV('1')], ['v3', 'l', bv3]].forEach(([dc, sc, tx, ft], n) => land(k, 'ch-1', dc, spOff('ch-0', sc, 0, Y[1] - Y[0]), tx, T1, { d: 1.8, size: 48, fromTex: ft, arc: dc[1] === '3' ? 60 : 30, silent: n > 0 }));
   const r3 = slots('ch-1', 'c3')[0]; if (r3) hl(r3.x - r3.w / 2 - 6, r3.y - r3.h / 2 - 2, r3.x + r3.w / 2 + 6, r3.y + r3.h / 2 + 2, C.red, A(k, 6.5, 0.3), 0.22);
-  put('ch-n1', `$-1\\neq 0$：不全为 $0$ → 线性相关`, { x: 1080, y: Y[1], size: 36, weight: 700, color: C.redD, a: A(k, 6.5) });
+  put('ch-n1', `$-1\\neq 0$：不全为 $0$ → 线性相关`, { x: 1080, y: Y[1], size: 36, weight: 700, color: C.cyanD, a: A(k, 6.5) });
   // 反过来
   const H2 = `$${hc('c1', XV('2'))}\\,${hc('v1', bv1)}+${hc('c2', XV('4'))}\\,${hc('v2', bv2)}${hc('c3', XV('-2'))}\\,${hc('v3', bv3)}=${Z0}$`;
   put('ch-2', H2, { x: X, y: Y[2], size: 48, color: C.ink, a: A(k, 10.5) });
-  put('ch-n2', `随便一个非零解（$x_3$ 取 $-2$）`, { x: 1080, y: Y[2], size: 34, weight: 700, color: C.ink2, a: A(k, 10.5) });
+  put('ch-n2', `随便一个非零解（$x_3$ 取 $-2$）`, { x: 1080, y: Y[2], size: 36, weight: 700, color: C.ink, a: A(k, 10.5) });
   const G3 = 13, T3 = 15.5, e3 = takeA(k, T3, 1.8);
   copyGlide(k, 'ch-c3', H2, { x: X, y: Y[2], size: 48, color: C.ink }, X, Y[3], G3, T3, 1.8);
   const H3 = `$${hc('c3', XV('2'))}\\,${hc('v3', bv3)}=${hc('c1', XV('2'))}\\,${hc('v1', bv1)}+${hc('c2', XV('4'))}\\,${hc('v2', bv2)}$`;
@@ -866,11 +915,11 @@ function charS(t, k) {
   copyGlide(k, 'ch-c4', H3, { x: X, y: Y[3], size: 48, color: C.ink }, X, Y[4], G4, T4, 1.8);
   put('ch-4', `$${hc('v3', bv3)}=${hc('c1', XV('1'))}\\,${hc('v1', bv1)}+${hc('c2', XV('2'))}\\,${hc('v2', bv2)}$`, { x: X, y: Y[4], size: 48, color: C.ink, a: e4 });
   [['v3', 'v3', bv3], ['c1', 'c1', XV('1'), XV('2')], ['v1', 'v1', bv1], ['c2', 'c2', XV('2'), XV('4')], ['v2', 'v2', bv2]].forEach(([dc, sc, tx, ft], n) => land(k, 'ch-4', dc, spOff('ch-3', sc, 0, Y[4] - Y[3]), tx, T4, { d: 1.8, size: 48, fromTex: ft, silent: n > 0 }));
-  put('ch-n4', `两边除以 $2$：$${bv3}$ 是别的组合`, { x: 1080, y: Y[4], size: 34, weight: 700, color: C.redD, a: A(k, T4) });
-  put('ch-n3', `$${bv3}$ 前面的数不是 $0$，才能除过去`, { x: 1080, y: Y[3], size: 34, weight: 700, color: C.ink2, a: A(k, 17.5) });
+  put('ch-n4', `两边除以 $2$：$${bv3}$ 是别的组合`, { x: 1080, y: Y[4], size: 36, weight: 700, color: C.ink, a: A(k, T4) });
+  put('ch-n3', `$${bv3}$ 前面的数不是 $0$，才能除过去`, { x: 1080, y: Y[3], size: 36, weight: 700, color: C.ink, a: A(k, 17.5) });
   put('ch-5', `一般地：$c_1${bv1}+c_2${bv2}+c_3${bv3}=${Z0}$，$c_3\\neq0$ $\\Rightarrow$ $${bv3}=-\\dfrac{c_1}{c_3}${bv1}-\\dfrac{c_2}{c_3}${bv2}$`, { x: X, y: Y[5], size: 38, color: C.ink, a: A(k, 25) });
-  say(k, [[0, '多余到底是什么意思？先看一个方向'], [G1, '如果 a₃ 是别人的组合，照抄一份，把它搬过来'], [6.5, '前面的 −1 不是 0，这就是一个不全为 0 的解：线性相关'],
-    [10.5, '反方向：拿到任意一个不全为 0 的解，比如这组'], [G3, '照抄一份，把带 a₃ 的那项挪到另一边'], [17.5, 'a₃ 前面不是 0'], [G4, '再抄一份，两边除以 2'],
+  say(k, [[0, '多余到底是什么意思？先看一个方向'], [G1, '如果 a₃ 是别人的组合，就把它搬到另一边'], [6.5, '前面的 −1 不是 0，这就是一个不全为 0 的解：线性相关'],
+    [10.5, '反方向：拿到任意一个不全为 0 的解，比如这组'], [G3, '把带 a₃ 的那项挪到另一边'], [17.5, 'a₃ 前面不是 0'], [G4, '两边除以 2'],
     [T4 + 1.5, 'a₃ 就写成了 a₁、a₂ 的组合：它确实是多余的'],
     [25, '一般的情况一模一样：挑一个系数不是 0 的向量，移过去再除掉，它就是其他向量的组合']]);
   frame();
@@ -880,18 +929,18 @@ function charS(t, k) {
 function more(t, k) {
   bgManga(); BIG(); LSH = 0;
   head('mo', '— 2.3.3', '', 1);
-  put('mo-0', `$\\mathbb{R}^2$ 里的 $3$ 个向量 $\\to$ 矩阵 $2$ 行 $3$ 列`, { x: 160, y: 290, size: 42, weight: 700, color: C.ink, a: A(k, 0) });
+  put('mo-0', `$\\mathbb{R}^2$ 里的 $3$ 个向量 $\\to$ 矩阵 $2$ 行 $3$ 列`, { x: 160, y: 370, size: 42, weight: 700, color: C.ink, a: A(k, 0) });
   const SX = [820, 960, 1100], SY = [470, 570];
   const ga = A(k, 1.5);
-  SY.forEach((y, i) => SX.forEach((x, j) => put(`mo-s${i}${j}`, '$*$', { x, y, size: 52, color: C.ink, a: ga, anchor: 'c' })));
+  SY.forEach((y, i) => SX.forEach((x, j) => put(`mo-s${i}${j}`, '$*$', { x, y: y - 5, size: 52, color: C.ink, a: ga, anchor: 'c' })));
   if (ga > 0) brackets(SX[0] - 70, SX[2] + 70, SY[0] - 52, SY[1] + 52, ga, 0);
   // 每行最多一个主元
-  ring(SX[0], SY[0], 36, C.red, A(k, 4, 0.3)); ring(SX[1], SY[1], 36, C.red, A(k, 5, 0.3));
-  put('mo-1', '每一行最多一个主元', { x: 160, y: 470, size: 38, weight: 700, color: C.redD, a: A(k, 4) });
-  put('mo-2', '主元最多 $2$ 个 $<$ $3$ 列', { x: 160, y: 570, size: 38, weight: 700, color: C.redD, a: A(k, 7) });
+  ring(SX[0], SY[0], 36, C.cyanD, A(k, 4, 0.3)); ring(SX[1], SY[1], 36, C.cyanD, A(k, 5, 0.3));
+  put('mo-1', '每一行最多一个主元', { x: 160, y: 470, size: 38, weight: 700, color: C.ink, a: A(k, 4) });
+  put('mo-2', '主元最多 $2$ 个 $<$ $3$ 列', { x: 160, y: 570, size: 38, weight: 700, color: C.ink, a: A(k, 7) });
   hl(SX[2] - 40, SY[0] - 40, SX[2] + 40, SY[1] + 40, C.violet, RV(k, 9.5, 0.6), 0.25);
-  put('mo-3', '至少一列没主元 → 自由变量 → 线性相关', { x: 160, y: 690, size: 38, weight: 700, color: C.violetD, a: A(k, 9.5) });
-  put('mo-4', `一般地：$\\mathbb{R}^m$ 里放 $n$ 个向量，$n>m$ $\\Rightarrow$ 一定线性相关`, { x: 160, y: 800, size: 40, weight: 900, color: C.ink, a: A(k, 13.5) });
+  put('mo-3', '至少一列没主元 → 自由变量 → 线性相关', { x: 160, y: 670, size: 38, weight: 700, color: C.cyanD, a: A(k, 9.5) });
+  put('mo-4', `一般地：$\\mathbb{R}^m$ 里放 $n$ 个向量，$n>m$ $\\Rightarrow$ 一定线性相关`, { x: 160, y: 770, size: 40, weight: 900, color: C.ink, a: A(k, 13.5) });
   say(k, [[0, '平面里随便画三支箭头，会怎样？拼成矩阵：2 行 3 列'], [4, '主元在阶梯的拐角上，每一行最多一个'], [7, '两行，最多两个主元，可是有三列'],
     [9.5, '至少一列没有主元，就有自由变量：一定线性相关'], [13.5, '推广：向量的个数比每个向量的数字个数多，一定线性相关']]);
   frame();
@@ -905,10 +954,10 @@ function zero(t, k, s) {
   va(O2, V1, C.cyan, 1, 1); vlab('g-v1', '\\mathbf{a}_1', V1, C.cyanD, 1, -38, -14);
   const za = POP(k, 1.5); if (za) { dotAt(gp(0, 0), C.violet, 11, Math.min(1, za)); vlab('ze-0', '\\mathbf{0}', [0, 0], C.violetD, Math.min(1, za), -44, -40, G, 40); }
   put('ze-1', `$\\{${bv1},\\ ${col(C.violetD, Z0)}\\}$`, { x: 160, y: 300, size: 50, color: C.ink, a: A(k, 0) });
-  put('ze-2', `$${hc('a', XV('0'))}\\cdot${bv1}+${hc('b', XV('1'))}\\cdot${col(C.violetD, Z0)}=${Z0}$`, { x: 160, y: 420, size: 50, color: C.ink, a: A(k, 4) });
+  put('ze-2', `$${hc('a', XV('0'))}\\cdot${bv1}+${hc('b', XV('1'))}\\cdot${col(C.violetD, Z0)}=${Z0}$`, { x: 160, y: 400, size: 50, color: C.ink, a: A(k, 4) });
   const rb = slots('ze-2', 'b')[0]; if (rb) hl(rb.x - rb.w / 2 - 8, rb.y - rb.h / 2 - 2, rb.x + rb.w / 2 + 8, rb.y + rb.h / 2 + 2, C.red, A(k, 7, 0.3), 0.22);
-  put('ze-3', '系数 $1\\neq0$：不全为 $0$ → 线性相关', { x: 160, y: 530, size: 40, weight: 700, color: C.redD, a: A(k, 7) });
-  put('ze-4', `只要有 $${Z0}$：给它配 $1$，其他都配 $0$`, { x: 160, y: 640, size: 40, weight: 700, color: C.ink, a: A(k, 10.5) });
+  put('ze-3', '系数 $1\\neq0$：不全为 $0$ → 线性相关', { x: 160, y: 500, size: 40, weight: 700, color: C.cyanD, a: A(k, 7) });
+  put('ze-4', `只要有 $${Z0}$：给它配 $1$，其他都配 $0$`, { x: 160, y: 600, size: 40, weight: 700, color: C.ink, a: A(k, 10.5) });
   say(k, [[0, '最后一种：里面混进了零向量'], [1.5, '零向量就是原点上的一个点'], [4, '给 a₁ 配 0，给零向量配 1'],
     [7, '系数 1 不是 0，所以这是不全为 0 的解：线性相关'], [10.5, '不管其他向量是谁，只要有零向量，就一定线性相关']]);
   frame();
